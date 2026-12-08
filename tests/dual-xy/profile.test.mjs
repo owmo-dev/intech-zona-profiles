@@ -21,7 +21,7 @@ test('packing preserves table keys, strings and locals that shadow a packed glob
   await initLuaFormatter();
   const script = packEvent(`
     XYA = 7
-    local Za = 1
+    local Za = 1 -- a source comment must not consume the rest of the event
     local values = {XYA = 3}
     return XYA + Za + values['XYA']
   `);
@@ -35,7 +35,7 @@ test('packed Lua drives the expected MIDI and LEDs', async () => {
   const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
   const state = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(state);
-  for (const [element, event, binding] of [[255, 6, 'system_timer'], [255, 0, 'system_setup'], [0, 6, 'touch_timer'], [0, 0, 'setup']]) {
+  for (const [element, event, binding] of [[255, 4, 'system_utility'], [255, 6, 'system_timer'], [255, 0, 'system_setup'], [0, 6, 'touch_timer'], [0, 0, 'setup']]) {
     const config = profile.configs.find(c => c.controlElementNumber === element).events.find(e => e.event === event).config;
     lua.lua_pushstring(state, to_luastring(config));
     lua.lua_setglobal(state, to_luastring(binding));

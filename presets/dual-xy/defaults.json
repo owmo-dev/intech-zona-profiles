@@ -1,6 +1,8 @@
 {
   "holdPickupRadius": 16,
-  "trailDecayPercent": 45,
+  "mergeRadius": 16,
+  "momentaryMergeRadius": 24,
+  "trailDecayPercent": 30,
   "trailCutoff": 8,
   "x": { "channel": 1, "cc": 16 },
   "y": { "channel": 1, "cc": 17 },

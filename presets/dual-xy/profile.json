@@ -1,7 +1,7 @@
 {
   "id": "922def55-d728-452a-83f4-705e7bb8b487",
   "name": "Dual XY",
-  "description": "Dual X/Y stars with near-touch pickup in Hold. Exit Hold with the third-finger toggle or a double-tap outside both stars.",
+  "description": "Two X/Y stars merge at A when close: immediately in Momentary, on release in Latch. Pink drives both CC pairs. Third finger toggles Latch; double-tap empty space in Latch to glide home over one quarter note.",
   "createdAt": "2026-12-08T00:00:00.000Z",
-  "modifiedAt": "2026-12-08T05:36:45.878Z"
+  "modifiedAt": "2026-12-08T07:02:24.017Z"
 }

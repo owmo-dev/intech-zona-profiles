@@ -2,7 +2,7 @@
 
 | Preset | Default profile | Behavior |
 | --- | --- | --- |
-| [Dual XY](presets/dual-xy/) | [dual-xy.json](profiles/dual-xy.json) | Two X/Y voices (ch 1 CC 16/17, ch 2 CC 18/19); third finger toggles latch. |
+| [Dual XY](presets/dual-xy/) | [dual-xy.json](profiles/dual-xy.json) | Two X/Y voices merge at A when close (on release in Latch). Three fingers toggle Latch. |
 
 ## Install to a slot
 

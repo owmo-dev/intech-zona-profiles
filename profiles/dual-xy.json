@@ -1,9 +1,9 @@
 {
   "id": "922def55-d728-452a-83f4-705e7bb8b487",
   "name": "Dual XY",
-  "description": "Dual X/Y stars with near-touch pickup in Hold. Exit Hold with the third-finger toggle or a double-tap outside both stars.",
+  "description": "Two X/Y stars merge at A when close: immediately in Momentary, on release in Latch. Pink drives both CC pairs. Third finger toggles Latch; double-tap empty space in Latch to glide home over one quarter note.",
   "createdAt": "2026-12-08T00:00:00.000Z",
-  "modifiedAt": "2026-12-08T05:36:45.878Z",
+  "modifiedAt": "2026-12-08T07:02:24.017Z",
   "type": "ZONA",
   "version": {
     "major": "1",
@@ -17,11 +17,11 @@
       "events": [
         {
           "event": 0,
-          "config": "--[[@cb]]self:txmi(0)self:tymi(0)self:txma(127)self:tyma(127)local c,a,h,b local g,i={},{}local d=0 self.touch_cb=function(_,f,e,x,y)local j=(e==4 or e==9)and not g[f]and not i[f]if j then local v,k=Zk(c,a,x,y)d=k and d+1 or 0 g[f]=true if not b then if not c or not a then if v==Za then c=f elseif v==Zb then a=f else g[f],i[f]=nil,true end elseif not h then h=f Zh(not Zl,c,a)end end end if j or e==1 then if f==c then Zm(Za,x,y,j)elseif f==a then Zm(Zb,x,y,j)end end if e==3 or e>=5 then g[f],i[f]=nil,nil if f==c then Zu(Za)if not Zl and a then Zu(Zb)a=nil end c=nil b=not Zl elseif f==a then Zu(Zb)a=nil elseif f==h then h=nil end if not next(g)then b=false end end end self.gesture1_cb=function(_,f,e)if e==4 and Zl and d>=2 then Zh(false,c,a)if not c then b,a=a,nil end end end"
+          "config": "--[[@cb]]self:txmi(0)self:tymi(0)self:txma(127)self:tyma(127)Zt=nil self:tim()local d,c,b,a local e,g,h={},{},0 function Zi(o,n,m)Zv,Zx=o,n for _,v in ipairs({Za,Zb})do if v.x then Zp(v,m)end end end self.touch_cb=function(_,j,i,x,y)local k=(i==4 or i==9)and not e[j]and not g[j]if k and Zr then g[j]=true elseif k then e[j]=true if not a then local v,l=Zk(d,c,x,y)h=l and h+1 or 0 if v==Za then d=j elseif v==Zb then c=j elseif not(d and c)then e[j],g[j]=nil,true elseif not b then b,h=j,0 Zh()end end end local v=j==d and Za or j==c and not Zj and Zb if v and(k or i==1)then Zm(v,x,y,k)end if i==3 or i>=5 then e[j],g[j]=nil if j==d then Zu(Za)if not Zl and c then Zu(Zb)c=nil end d=nil a=not Zl elseif j==c then Zu(Zb)c=nil elseif j==b then b=nil end a=a and next(e)end end self.gesture1_cb=function(_,j,i)if i==4 and Zl and h>=2 then Zh()Ze()h=0 for f in next,e do g[f]=true end e,d,c,b,a={}end end"
         },
         {
           "event": 6,
-          "config": "--[[@cb]]if Zt then local function d(b)local g=b<0 and -b//3 or b*55//100 return g>=8 and g or 0 end Zt=(Zt+1)%3 local e=Zt==0 local a=not e if e and Zw>0 then Zw=d(Zw)for c=0,80 do local b=Zw if Zl and(c<9 or c>=72 or c%9==0 or c%9==8)then b=math.max(b,40)end glp(glag(0,c),0,b)end a=Zw>0 end for _,v in ipairs({Za,Zb})do if v.radius then local f=math.max(v.ox,8-v.ox)+math.max(v.oy,8-v.oy)v.radius=v.radius<f and v.radius+1 or nil Zp(v)a=a or v.radius end for c=0,80 do local b=v.pixels[c]if v.ink[c]==0 and(b<0 or e and b>0)then b=d(b)v.draw(c,b)a=a or b>0 end end end if a then gtt(0,10)else Zt=nil end end"
+          "config": "--[[@cb]]if not Zt then function Zh()Zl=not Zl local k=Zw for e=0,80 do local l=e<9 or e>=72 or e%9==0 or e%9==8 k.i[e]=Zl and l and 20 or 0 k.d(e,255)end Zn()end return end Zt=(Zt+1)%4 local i=Zt~=2 local g=Zt%2==0 if Zs and i then Zb.s(Za.u,Za.v,false,Zs==2)Zs=Zs==2 and 1 end local function f(c)local j=c*70//100 return j>=8 and j or 0 end if Zx and gmicros()-Zx>=Zq*2500 then Zi(2)end local a=not g or Zs or Zx local n,d if i and Zr then n,d=Zr()end for _,v in ipairs(Zo)do if n and v.x then local x,y=v.h,127-v.j Zm(v,(x*n+d-1)//d,127-(y*n+d-1)//d)if n==0 then Zu(v)end end if i and v.r then local h=v.r<16 and math.min(16,2+(gmicros()-v.t)//v.w)or nil if h~=v.r then v.r=h Zp(v)end end a=a or v.r if g then for e,c in next,v.p do local b=v.i[e]if c>b then c=math.max(b,f(c))v.d(e,c)a=a or c>b end end end end if n==0 then Zr=nil end if a or Zr then Zn(true)else Zt=nil end"
         }
       ]
     },
@@ -30,15 +30,15 @@
       "events": [
         {
           "event": 0,
-          "config": "--[[@cb]]self:tim()Zl,Zt,Zw=false,nil,0 local function f(r,u,t,s,m,l,j,i)local v={pixels={},ink={}}local h,g=0,0 for e=0,80 do local d=glag(0,e)glc(d,r,u,t,s,1)glpfs(d,r,0,0,0)if r==1 then glp(d,0,0)end v.pixels[e]=0 end v.draw=function(e,q)v.pixels[e]=q glp(glag(0,e),r,math.abs(q))end v.pickupDistance=function(x,y)local p,o=x-h,127-y-g local n=p*p+o*o if n<=256 then return n end end v.send=function(x,y,k)if k or x~=h then gms(m,176,l,x)end if k or y~=g then gms(j,176,i,y)end h,g=x,y end return v end Za=f(1,0,160,220,0,16,0,17)Zb=f(2,220,100,0,1,18,1,19)function Zh(c,a,b)Zl=c Zw=255 for e=0,80 do local d=glag(0,e)glc(d,0,255,255,255,1)glpfs(d,0,255,0,0)end for _,v in ipairs({Za,Zb})do v.radius=nil if not c and(not a or(v==Zb and not b))then Zu(v)else Zp(v)end end end function Zu(v)if Zl then return end v.send(0,0)v.x,v.radius=nil,nil Zp(v)end"
+          "config": "--[[@cb]]Zv,Zq,Zw,Zl,Zt,Zj,Zr,Zs,Zx=1 self:map()self:tim()local function c(e,z,w,u,l,k,j,i)local v={p={},i={}}local h,f=0,127 v.c=function(r,g,b)for t=0,80 do glc(glag(0,t),e,r,g,b,1)end end v.c(z,w,u)for t=0,80 do glpfs(glag(0,t),e,0,0,0)end v.d=function(t,s)v.p[t]=s>0 and s or nil glp(glag(0,t),e,s)end if e==0 then return v end v.k=function(x,y,o)if v.x then local q,p=x-v.u,y-v.v local n=q*q+p*p if n<=o then return n end end end v.s=function(x,y,d,m)if m then x,y=(v.u+x)//2,(v.v+y)//2 end if d or x~=h then gms(l,176,k,x)end if d or y~=f then gms(j,176,i,127-y)end h,f=x,y if Zj and e==1 then Zs=nil Zb.s(x,y,d)end end return v end Zw=c(0,255,255,255)Za=c(1,0,160,220,0,16,0,17)Zb=c(2,220,100,0,1,18,1,19)Zo={Za,Zb,Zw}function Zu(v)if Zl then Zg(255)elseif v.x then v.s(0,127)Zj,v.x=nil Zp(v)end end function Zn(a)if a or not Zt then Zt=Zt or 0 gtt(0,Zt%3==0 and 10 or 5)end end"
         },
         {
           "event": 4,
-          "config": "--[[@cb]]gpl(gpn())"
+          "config": "--[[@cb]]if Zq then gpl(gpn())return end Zq=50 grxm(2,3)local e,d,k,l,f,g self.rtmrx_cb=function(_,m,h)if h==248 then local i=gmicros()if not e or i-e<0 or i-e>250000 then if e and f then g=0 end d,l,k=i,0,nil else l=l+1 if l==6 then local j=i-d if k and j>0 and math.abs(j-k)<=j//8 then Zq=math.max(1,(j+k+2500)//5000)end d,l,k=i,0,j end end e=i if f then if g==0 and Zi and Zb and(Za.x or Zb.x)then Zi(1,i)end g=(g+1)%24 end elseif h==250 or h==251 or h==252 then if h==250 then g=0 end f=h~=252 and g~=nil Zv=f and 2 or 1 if Zi and Zb then Zi(Zv,nil,true)end e=nil end end function Ze()local d,b=gmicros(),Zq for _,v in ipairs({Za,Zb})do v.h,v.j=v.u,v.v end Zr=function()local c=math.max(0,b-(gmicros()-d)//10000)return c*c,b*b end end local a function Zf(v,x,y)if v==Za and Zj~=a then a=Zj v.c(a and 255 or 0,a and 40 or 160,220)end v.a,v.b,v.r=x,y,2 v.t,v.w=gmicros(),Zq*5000//14 end"
         },
         {
           "event": 6,
-          "config": "--[[@cb]]local l=math.abs function Zp(v)for j=0,80 do local x,y=j%9,j//9 local i=0 if v.x then local m=l(x-v.x)+l(y-v.y)if m<=1 then i=255-40*m elseif v.radius and l(x-v.ox)+l(y-v.oy)==v.radius then local k=204-(v.radius-2)*164//14 i=-k end end v.ink[j]=i if i~=0 and i~=v.pixels[j]then v.draw(j,i)end end if not Zt then Zt=0 gtt(0,10)end end local function d(h)local g=(h*64+63)//127 return(g+4)//8 end function Zk(a,b,x,y)if not Zl and not(a and b)then return not a and Za or Zb end local f,e=Za.pickupDistance(x,y),Zb.pickupDistance(x,y)if f and not a and(b or not e or f<=e)then return Za end if e and not b then return Zb end return nil,not f and not e end function Zm(v,x,y,c)v.send(x,127-y,c)x,y=d(x),d(y)if not c and x==v.x and y==v.y then return end v.x,v.y=x,y if c and not Zl then v.ox,v.oy,v.radius=x,y,2 Zt=nil end Zp(v)end"
+          "config": "--[[@cb]]local l=math.abs function Zp(v,k)for h=0,80 do local x,y=h%9,h//9 local g=0 local j=v.x and(l(x-v.x)+l(y-v.y))or 2 if j<=1 then g=(255-40*j)//Zv elseif v.r and l(x-v.a)+l(y-v.b)==v.r then g=204-(v.r-2)*164//14 end v.i[h]=g local i=v.p[h]or 0 if g>i or(k or Zv==1 or j>1)and g>0 and g<i then v.d(h,g)end end Zn()end function Zk(a,b,x,y)if not Zl then return not a and Za or not b and Zb end local f,e=Za.k(x,y,256),Zb.k(x,y,256)if f and not a and(b or not e or f<=e)then return Za end if not b and(e or Zj and a)then return Zb,not f and not e end return nil,not f and not e end function Zm(v,x,y,d)v.u,v.v=x,y v.s(x,y,d)x,y=(x+9)//16,(y+9)//16 if d and not Zl then Zf(v,x,y)Zn(true)end if d or x~=v.x or y~=v.y then v.x,v.y=x,y Zp(v)end if not Zl and not Zr then Zg(575)end end function Zg(c)local a,b=Za,Zb if b.x and a.k(b.u,b.v,c)then Zj=true Zs=2 b.x=nil Zp(b)Zf(a,a.x,a.y)Zp(a)end end"
         }
       ]
     }

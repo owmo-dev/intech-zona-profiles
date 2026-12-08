@@ -1,37 +1,58 @@
-if XYPhase then
-  local function decay(level)
-    local next_level = level < 0 and -level // 3 or level * TRAIL_RETAIN // 100
-    return next_level >= TRAIL_CUTOFF and next_level or 0
-  end
-  XYPhase = (XYPhase + 1) % 3
-  local fade = XYPhase == 0
-  local more = not fade
-  if fade and XYWhite > 0 then
-    XYWhite = decay(XYWhite)
+-- Touch Setup calls the timer once to install the helpers.
+if not XYPhase then
+  function XYMode()
+    XYLatch = not XYLatch
+    local white = XYWhite
     for cell = 0, 80 do
-      local level = XYWhite
-      if XYLatch and (cell < 9 or cell >= 72 or cell % 9 == 0 or cell % 9 == 8) then
-        level = math.max(level, 40)
-      end
-      led_value(led_address_get(0, cell), 0, level)
+      local edge = cell < 9 or cell >= 72 or cell % 9 == 0 or cell % 9 == 8
+      white.ink[cell] = XYLatch and edge and 20 or 0
+      white.draw(cell, 255)
     end
-    more = XYWhite > 0
+    XYWake()
   end
-  for _, v in ipairs({XYA, XYB}) do
-    if v.radius then
-      local edge = math.max(v.ox, 8 - v.ox) + math.max(v.oy, 8 - v.oy)
-      v.radius = v.radius < edge and v.radius + 1 or nil
-      XYPaint(v)
-      more = more or v.radius
-    end
-    for cell = 0, 80 do
-      local level = v.pixels[cell]
-      if v.ink[cell] == 0 and (level < 0 or fade and level > 0) then
-        level = decay(level)
-        v.draw(cell, level)
-        more = more or level > 0
-      end
-    end
-  end
-  if more then timer_start(0, 10) else XYPhase = nil end
+
+  return
 end
+
+XYPhase = (XYPhase + 1) % 4
+local motion = XYPhase ~= 2
+local fade = XYPhase % 2 == 0
+if XYSync and motion then
+  XYB.send(XYA.rawX, XYA.rawY, false, XYSync == 2)
+  XYSync = XYSync == 2 and 1
+end
+local function decay(level)
+  local next_level = level * TRAIL_RETAIN // 100
+  return next_level >= TRAIL_CUTOFF and next_level or 0
+end
+if XYPeak and micros() - XYPeak >= XYBeat * 2500 then XYStars(2) end
+local more = not fade or XYSync or XYPeak
+local n, d
+if motion and XYReturning then n, d = XYReturning() end
+for _, v in ipairs(XYLayers) do
+  if n and v.x then
+    local x, y = v.fromX, 127 - v.fromY
+    XYMove(v, (x * n + d - 1) // d, 127 - (y * n + d - 1) // d)
+    if n == 0 then XYLift(v) end
+  end
+  if motion and v.radius then
+    local radius = v.radius < 16 and math.min(16, 2 + (micros() - v.start) // v.interval) or nil
+    if radius ~= v.radius then
+      v.radius = radius
+      XYPaint(v)
+    end
+  end
+  more = more or v.radius
+  if fade then
+    for cell, level in next, v.pixels do
+      local baseline = v.ink[cell]
+      if level > baseline then
+        level = math.max(baseline, decay(level))
+        v.draw(cell, level)
+        more = more or level > baseline
+      end
+    end
+  end
+end
+if n == 0 then XYReturning = nil end
+if more or XYReturning then XYWake(true) else XYPhase = nil end
