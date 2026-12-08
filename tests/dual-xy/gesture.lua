@@ -212,7 +212,7 @@ expect('1/17:127,2/19:0', at(0, 0), at(127, 127))
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 127, 127)
 expect('1/17:0,2/18:0', nil, nil)
-pad:touch_cb(2, 9, 24, 96);  expect('1/16:7,1/17:12,1/16:0,1/17:0', nil, nil)
+pad:touch_cb(2, 9, 24, 96);  expect('1/16:6,1/17:12,1/16:0,1/17:0', nil, nil)
 pad:touch_cb(0, 4, 0, 127);  expect('1/16:0,1/17:0', home, nil)
 pad:touch_cb(1, 9, 127, 0);  expect('2/18:127,2/19:127,2/18:0,2/19:0', home, nil)
 pad:touch_cb(0, 5, 0, 127);  expect('', nil, nil)
@@ -224,11 +224,11 @@ latched = true
 doubleTap(2, 64, 64)
 pad:touch_cb(1, 1, 120, 64); expect('2/19:63', at(0, 0), at(120, 64))
 pad:touch_cb(1, 5, 0, 0);    expect('', at(0, 0), at(120, 64)) -- B first: its marker stays.
-pad:touch_cb(0, 1, 24, 96);  expect('1/16:7,1/17:12', at(24, 96), at(120, 64))
+pad:touch_cb(0, 1, 24, 96);  expect('1/16:6,1/17:12', at(24, 96), at(120, 64))
 pad:touch_cb(1, 4, 120, 64); expect('2/18:127,2/19:63', at(24, 96), at(120, 64))
 pad:touch_cb(0, 5, 0, 0);    expect('', at(24, 96), at(120, 64)) -- A first: both stay.
 pad:touch_cb(1, 1, 60, 60);  expect('2/18:57,2/19:70', at(24, 96), at(60, 60)) -- B moves alone.
-pad:touch_cb(3, 4, 24, 96);  expect('1/16:7,1/17:12', at(24, 96), at(60, 60)) -- New ID reclaims A.
+pad:touch_cb(3, 4, 24, 96);  expect('1/16:6,1/17:12', at(24, 96), at(60, 60)) -- New ID reclaims A.
 pad:touch_cb(1, 1, 60, 61);  expect('2/19:68', at(24, 96), at(60, 61)) -- Same B, no new down.
 pad:touch_cb(3, 1, 33, 32);  expect('1/16:14,1/17:114', at(33, 32), at(60, 61))
 pad:touch_cb(3, 5, 0, 0);    expect('', at(33, 32), at(60, 61))
@@ -524,7 +524,7 @@ expect('2/19:102,2/19:116', cyan, nil)
 pad:touch_cb(1, 4, 90, 90)
 pad:touch_cb(1, 1, 20, 30)
 pad:touch_cb(1, 5, 0, 0); expect('', cyan, nil)
-pad:touch_cb(0, 4, 24, 30); expect('1/16:7,1/17:116,2/18:7,2/19:116', at(24,30), nil)
+pad:touch_cb(0, 4, 24, 30); expect('1/16:6,1/17:116,2/18:6,2/19:116', at(24,30), nil)
 pad:touch_cb(0, 5, 0, 0)
 doubleTap(3, 90, 90)
 latched = false
@@ -573,10 +573,10 @@ expect('1/16:0,2/18:0', nil, nil)
 pad:touch_cb(0, 4, 0, 127)
 pad:touch_cb(1, 4, 8, 120)
 palette(true)
-emitted('1/16:0,1/17:0,2/18:1,2/19:0')
+emitted('1/16:0,1/17:0,2/18:0,2/19:0')
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0)
-emitted('2/18:0') -- Y was already inside the zero taper.
+emitted('') -- Both axes were already inside the zero taper.
 advance(250)
 palette(true)
 assert(light(1, 8, 0) == 20, 'released merge ripple must reach the opposite corner in pink')
@@ -609,12 +609,12 @@ expect('', nil, nil)
 pad:touch_cb(0, 4, 2, 126)
 pad:touch_cb(1, 4, 95, 32)
 emitted('1/16:0,1/17:0,2/18:114,2/19:114')
-pad:touch_cb(0, 1, 7, 120)
+pad:touch_cb(0, 1, 9, 118)
 pad:touch_cb(1, 1, 127, 0)
 emitted('2/18:127,2/19:127')
-pad:touch_cb(0, 1, 8, 119)
+pad:touch_cb(0, 1, 10, 117)
 emitted('1/16:1,1/17:1')
-pad:touch_cb(0, 5, 8, 119)
+pad:touch_cb(0, 5, 10, 117)
 pad:touch_cb(1, 5, 127, 0)
 expect(resets, nil, nil)
 
@@ -623,8 +623,8 @@ local previous
 for raw = 0, 127 do
   pad:touch_cb(0, raw == 0 and 4 or 1, raw, 127 - raw)
   local t = raw / 127
-  local cc = math.floor(127 * t^2 / (t^2 + (1-t)^2) + 0.5)
-  if raw <= 7 then assert(cc == 0) end
+  local cc = math.floor(127 * t^2 / (t^2 + (1-t)^2) + math.min(0.5, raw / 64))
+  if raw <= 9 then assert(cc == 0) end
   if raw >= 120 then assert(cc == 127) end
   emitted(cc ~= previous and ('1/16:' .. cc .. ',1/17:' .. cc) or '')
   previous = cc

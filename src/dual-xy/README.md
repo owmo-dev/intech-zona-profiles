@@ -16,7 +16,7 @@ Double-tap empty space to exit Latch. Taps within pickup range of either control
 
 Include only the settings you want to change in your [configuration](../../README.md#configurations). See [defaults.json](defaults.json) for the full configuration.
 
-**MIDI** — Output tapers near both ends: axis positions 0–7 send 0, and 120–127 send 127. Set `channel` (1–16) or `cc` (0–127) on `a.x`, `a.y`, `b.x`, or `b.y`.
+**MIDI** — Output tapers near both ends: axis positions 0–9 send 0, and 120–127 send 127. Set `channel` (1–16) or `cc` (0–127) on `a.x`, `a.y`, `b.x`, or `b.y`.
 
 **Colors** — Set `a.color`, `b.color`, or `l.color` to a hex color (`#RRGGBB`) for Control A, Control B, or the linked control.
 

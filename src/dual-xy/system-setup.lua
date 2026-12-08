@@ -10,10 +10,10 @@ function XYWake(rearm)
   end
 end
 
--- Symmetric squared weights flatten both ends; only MIDI output is tapered.
+-- Round toward zero near the bottom; resume nearest-value rounding from raw 32 up.
 local function curve(value)
-  local weight = value^2
-  return math.floor(127 * weight / (weight + (127 - value)^2) + 0.5)
+  -- The denominator is (value² + (127 - value)²) / 127, expanded for the slot budget.
+  return math.floor(value * value / (127 - value * (127 - value) / 63.5) + math.min(value, 32) / 64)
 end
 
 local function voice(layer, red, green, blue, x_channel, x_cc, y_channel, y_cc, top_x)
