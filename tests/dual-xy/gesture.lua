@@ -180,6 +180,11 @@ pad:touch_cb(0, 4, 0, 127)
 pad:touch_cb(1, 4, 127, 0)
 emitted('1/16:0,1/17:0,2/18:127,2/19:127')
 local writes = whiteWrites
+pad:touch_cb(2, 9, 40, 60)
+pad:touch_cb(2, 4, 60, 60)
+pad:touch_cb(2, 5, 50, 60)
+assert(whiteWrites == writes, 'a second tap landing far away cannot slide into a double-tap')
+now = now + 400000
 pad:touch_cb(2, 9, 60, 60)
 now = now + 400000
 pad:touch_cb(2, 9, 60, 60) -- Too slow.

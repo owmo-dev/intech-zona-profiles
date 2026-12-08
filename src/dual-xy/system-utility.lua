@@ -37,17 +37,17 @@ function XYWave(v, x, y)
 end
 
 -- Recognize two raw taps even while other fingers are held. Each tap gets 220 ms;
--- releases must be within 350 ms of each other and within 12 raw position units.
-local current, previous
+-- the releases must be within 350 ms and the touchdown points within 12 units.
+local current, previous, released
 local function near(tap, x, y)
-  return (tap[1] - x)^2 + (tap[2] - y)^2 <= 12^2
+  return (tap[1] - x)^2 + (tap[2] - y)^2 <= 144 -- 12 units squared.
 end
 
 function XYTap(id, down, up, x, y)
   if not id then current, previous = nil return end
   local now = micros()
   if down then
-    if current then previous = nil end
+    if current or previous and not near(previous, x, y) then previous = nil end
     current = {x, y, now, id}
   end
   if not current or current[4] ~= id then return end
@@ -55,9 +55,8 @@ function XYTap(id, down, up, x, y)
   if duration < 0 or duration > 220000 or not near(current, x, y) then
     current, previous = nil
   elseif up then
-    local match = previous and now - previous[3] >= 0 and now - previous[3] <= 350000 and near(previous, x, y)
-    previous, current = current, nil
-    previous[3] = now
-    if match then previous = nil return true end
+    local gap = previous and now - released
+    previous, current, released = current, nil, now
+    if gap and gap >= 0 and gap <= 350000 then previous = nil return true end
   end
 end
