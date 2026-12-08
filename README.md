@@ -2,13 +2,13 @@
 
 A collection of custom profiles for the Intech Studio ZONA.
 
-**[Dual XY](src/dual-xy/README.md)** — Move two X/Y controls independently, link them to one touch, or double-tap to latch them. Each control sends a pair of MIDI CCs.
+**[Dual XY](src/dual-xy/README.md)** — Move two pairs of MIDI CCs independently, link them to one finger, or latch them in place.
 
 ## Install
 
-The command-line uploader requires [Node.js](https://nodejs.org/en/download) 22 or later. Run `npm ci` once from the repository root to install dependencies.
+Install [Node.js](https://nodejs.org/en/download) 22 or later if needed, then run `npm ci` once from the repository root.
 
-To install a profile on the ZONA, connect it via USB, close Grid Editor and HANGAR, and choose a slot to replace (1–4). For slot 3:
+Connect the ZONA via USB and close Grid Editor and HANGAR. To install Dual XY with its defaults, replace `3` with the slot you want to overwrite (1–4):
 
 ```sh
 npm run upload -- dual-xy --slot 3
@@ -16,9 +16,7 @@ npm run upload -- dual-xy --slot 3
 
 ## Configurations
 
-Each profile has a **Configure** section with its supported settings and defaults.
-
-Save your JSON files in a `local/` folder at the repository root (Git ignores this directory) and include only the settings you want to change; everything else uses the profile defaults.
+See each profile’s **Configure** section for its settings and defaults. Keep your personal JSON files in `local/` at the repository root. Include only the settings you want to change.
 
 For example, save this as `local/stage.json` to change Control A’s color and horizontal CC:
 
@@ -26,7 +24,7 @@ For example, save this as `local/stage.json` to change Control A’s color and h
 { "a": { "color": "#8855FF", "x": { "cc": 74 } } }
 ```
 
-Then specify your configuration when uploading to the ZONA:
+To install with those settings:
 
 ```sh
 npm run upload -- dual-xy --slot 3 --config local/stage.json
