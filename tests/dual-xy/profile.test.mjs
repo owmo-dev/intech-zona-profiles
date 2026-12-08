@@ -91,7 +91,7 @@ test('partial slot settings drive MIDI and all three palettes without changing f
     assert(#midi == 0)
     pad:touch_cb(0, 4, 20, 30)
     pad:touch_cb(1, 4, 29, 30)
-    assert(table.concat(midi, ',') == '1/0:8,1/17:109,2/18:17,16/19:109')
+    assert(table.concat(midi, ',') == '1/0:4,1/17:116,2/18:10,16/19:116')
     assert(colors[1] == 0xaa00cc)
     pad:touch_cb(1, 1, 28, 30)
     assert(colors[1] == 0x123456)

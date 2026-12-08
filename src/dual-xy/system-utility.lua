@@ -11,7 +11,7 @@ function XYLift(v, force)
   end
 end
 
-function XYMode()
+function XYMode(owner_a, owner_b)
   XYLatch = not XYLatch
   for cell = 0, GRID_LAST_CELL do
     XYWhite.ink[cell] = XYLatch and (cell < GRID_SIDE or cell >= GRID_LAST_ROW_START or
@@ -19,8 +19,8 @@ function XYMode()
     XYWhite.draw(cell, 255)
   end
   if not XYLatch then
-    XYLift(XYA, true)
-    XYLift(XYB, true)
+    if not owner_a then XYLift(XYA, true) end
+    if not owner_b then XYLift(XYB, true) end
   end
   XYWake(true)
 end

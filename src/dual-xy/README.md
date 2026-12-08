@@ -8,7 +8,7 @@ Control two independent pairs of X/Y MIDI CCs (one pair per tracked touch), with
 
 **Latch** — Hold both controls and double-tap with a third finger to enter Latch mode. A white border means Latch is active. Lift to leave a control in place. To pick up the control again, touch it and drag.
 
-Double-tap anywhere in Latch to reset both active CC pairs to zero immediately and return to Momentary. Lift any fingers still on the pad before using them again.
+Double-tap empty space to exit Latch. Taps within pickup range of either control do not count. Controls you’re still holding keep following your fingers; unclaimed controls reset to zero immediately.
 
 **Link** — Bring the controls close together. In Momentary, they link immediately; in Latch, lift either finger while the controls are close. They merge at Control A’s position into one pink control that drives both CC pairs. Hold the linked control and double-tap with a second finger to enter Latch.
 
@@ -16,7 +16,7 @@ Double-tap anywhere in Latch to reset both active CC pairs to zero immediately a
 
 Include only the settings you want to change in your [configuration](../../README.md#configurations). See [defaults.json](defaults.json) for the full configuration.
 
-**MIDI** — Output tapers near both ends: axis positions 0–4 send 0, and 123–127 send 127. Set `channel` (1–16) or `cc` (0–127) on `a.x`, `a.y`, `b.x`, or `b.y`.
+**MIDI** — Output tapers near both ends: axis positions 0–7 send 0, and 120–127 send 127. Set `channel` (1–16) or `cc` (0–127) on `a.x`, `a.y`, `b.x`, or `b.y`.
 
 **Colors** — Set `a.color`, `b.color`, or `l.color` to a hex color (`#RRGGBB`) for Control A, Control B, or the linked control.
 

@@ -29,7 +29,7 @@ function XYPick(a, b, x, y)
   local da, db = XYA.distance(x, y), XYB.distance(x, y)
   if da and not a and (b or not db or da <= db) then return XYA end
   if not b and db then return XYB end
-  return nil
+  return nil, not (da or db) -- Only empty space may start an exit tap.
 end
 
 function XYMove(v, x, y, first)

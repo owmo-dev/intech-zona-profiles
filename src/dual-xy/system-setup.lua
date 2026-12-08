@@ -10,9 +10,10 @@ function XYWake(rearm)
   end
 end
 
--- Rounded cubic smoothstep on the 7-bit MIDI range. Touch geometry stays linear.
+-- Symmetric squared weights flatten both ends; only MIDI output is tapered.
 local function curve(value)
-  return (value * value * (381 - 2 * value) + 8064) // 16129
+  local weight = value^2
+  return math.floor(127 * weight / (weight + (127 - value)^2) + 0.5)
 end
 
 local function voice(layer, red, green, blue, x_channel, x_cc, y_channel, y_cc, top_x)

@@ -205,13 +205,14 @@ whiteFrame(255)
 expect('', home, at(127, 0))
 doubleTap(2, 60, 60) -- Both owners still held.
 latched = false
-emitted(resets) -- Before any timer tick; no later glide messages.
-pad:touch_cb(0, 1, 70, 70)
-pad:touch_cb(1, 4, 80, 80)
-expect('', nil, nil)
-pad:touch_cb(0, 5, 70, 70)
-pad:touch_cb(1, 5, 80, 80)
-pad:touch_cb(2, 9, 24, 96);  expect('1/16:12,1/17:19,1/16:0,1/17:0', nil, nil)
+emitted('') -- Both claimed controls keep their positions and original fingers.
+pad:touch_cb(0, 1, 0, 0)
+pad:touch_cb(1, 1, 127, 127)
+expect('1/17:127,2/19:0', at(0, 0), at(127, 127))
+pad:touch_cb(0, 5, 0, 0)
+pad:touch_cb(1, 5, 127, 127)
+expect('1/17:0,2/18:0', nil, nil)
+pad:touch_cb(2, 9, 24, 96);  expect('1/16:7,1/17:12,1/16:0,1/17:0', nil, nil)
 pad:touch_cb(0, 4, 0, 127);  expect('1/16:0,1/17:0', home, nil)
 pad:touch_cb(1, 9, 127, 0);  expect('2/18:127,2/19:127,2/18:0,2/19:0', home, nil)
 pad:touch_cb(0, 5, 0, 127);  expect('', nil, nil)
@@ -221,34 +222,35 @@ pad:touch_cb(0, 4, 0, 0);    expect('1/16:0,1/17:127', at(0, 0), nil)
 pad:touch_cb(1, 4, 127, 0);  expect('2/18:127,2/19:127', at(0, 0), at(127, 0))
 latched = true
 doubleTap(2, 64, 64)
-pad:touch_cb(1, 1, 120, 64); expect('2/18:126,2/19:63', at(0, 0), at(120, 64))
+pad:touch_cb(1, 1, 120, 64); expect('2/19:63', at(0, 0), at(120, 64))
 pad:touch_cb(1, 5, 0, 0);    expect('', at(0, 0), at(120, 64)) -- B first: its marker stays.
-pad:touch_cb(0, 1, 24, 96);  expect('1/16:12,1/17:19', at(24, 96), at(120, 64))
-pad:touch_cb(1, 4, 120, 64); expect('2/18:126,2/19:63', at(24, 96), at(120, 64))
+pad:touch_cb(0, 1, 24, 96);  expect('1/16:7,1/17:12', at(24, 96), at(120, 64))
+pad:touch_cb(1, 4, 120, 64); expect('2/18:127,2/19:63', at(24, 96), at(120, 64))
 pad:touch_cb(0, 5, 0, 0);    expect('', at(24, 96), at(120, 64)) -- A first: both stay.
-pad:touch_cb(1, 1, 60, 60);  expect('2/18:58,2/19:69', at(24, 96), at(60, 60)) -- B moves alone.
-pad:touch_cb(3, 4, 24, 96);  expect('1/16:12,1/17:19', at(24, 96), at(60, 60)) -- New ID reclaims A.
-pad:touch_cb(1, 1, 60, 61);  expect('2/19:67', at(24, 96), at(60, 61)) -- Same B, no new down.
-pad:touch_cb(3, 1, 33, 32);  expect('1/16:21,1/17:107', at(33, 32), at(60, 61))
+pad:touch_cb(1, 1, 60, 60);  expect('2/18:57,2/19:70', at(24, 96), at(60, 60)) -- B moves alone.
+pad:touch_cb(3, 4, 24, 96);  expect('1/16:7,1/17:12', at(24, 96), at(60, 60)) -- New ID reclaims A.
+pad:touch_cb(1, 1, 60, 61);  expect('2/19:68', at(24, 96), at(60, 61)) -- Same B, no new down.
+pad:touch_cb(3, 1, 33, 32);  expect('1/16:14,1/17:114', at(33, 32), at(60, 61))
 pad:touch_cb(3, 5, 0, 0);    expect('', at(33, 32), at(60, 61))
 pad:touch_cb(1, 5, 0, 0);    expect('', at(33, 32), at(60, 61)) -- Both lifted: both Hold stars stay.
 -- B is nearer. It stays owned even when dragged past A, and the next finger gets A.
 pad:touch_cb(1, 4, 64, 64);  expect('2/18:64,2/19:63', at(33, 32), at(64, 64))
-pad:touch_cb(1, 1, 32, 32);  expect('2/18:20,2/19:107', at(33, 32), at(32, 32))
-pad:touch_cb(0, 4, 32, 32);  expect('1/16:20,1/17:107', at(32, 32), at(32, 32))
-pad:touch_cb(0, 1, 34, 32);  expect('1/16:22', at(34, 32), at(32, 32))
+pad:touch_cb(1, 1, 32, 32);  expect('2/18:13,2/19:114', at(33, 32), at(32, 32))
+pad:touch_cb(0, 4, 32, 32);  expect('1/16:13,1/17:114', at(32, 32), at(32, 32))
+pad:touch_cb(0, 1, 34, 32);  expect('1/16:15', at(34, 32), at(32, 32))
 -- Cross in Hold, then separate before lifting: both remain independent.
-pad:touch_cb(1, 1, 34, 110); expect('2/18:22,2/19:6', at(34, 32), at(34, 110))
+pad:touch_cb(1, 1, 34, 110); expect('2/18:15,2/19:3', at(34, 32), at(34, 110))
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0);    expect('', at(34, 32), at(34, 110))
-pad:touch_cb(0, 4, 33, 108); expect('2/18:21,2/19:8', at(34, 32), at(33, 108))
-pad:touch_cb(1, 4, 33, 31);  expect('1/16:21,1/17:108', at(33, 31), at(33, 108))
+pad:touch_cb(0, 4, 33, 108); expect('2/18:14,2/19:4', at(34, 32), at(33, 108))
+pad:touch_cb(1, 4, 33, 31);  expect('1/16:14,1/17:115', at(33, 31), at(33, 108))
 latched = false
-doubleTap(2, 60, 60)
-emitted(resets)
+doubleTap(2, 90, 60)
+emitted('')
 pad:touch_cb(0, 5, 0, 0)
+emitted('2/18:0,2/19:0')
 pad:touch_cb(1, 5, 0, 0)
-expect('', nil, nil)
+expect('1/16:0,1/17:0', nil, nil)
 
 -- Compare complete frames, including the dim arms and pixels left by the ripple.
 local function faded(level)
@@ -369,7 +371,7 @@ pad:touch_cb(1, 4, 40, 32)
 pad:touch_cb(0, 4, 96, 96)
 assert(light(1, 3, 0) == 0, 're-touch in Hold must not start a ripple')
 latched = false
-doubleTap(2, 32, 32)
+doubleTap(2, 64, 0)
 whiteFrame(255)
 before = snapshot(1)
 pad:touch_cb(1, 5, 0, 0)
@@ -389,32 +391,32 @@ latched = true
 doubleTap(2, 60, 60)
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0)
-expect('1/16:8,1/17:97,2/18:112,2/19:39', at(20, 40), at(100, 80))
+expect('1/16:4,1/17:105,2/18:118,2/19:33', at(20, 40), at(100, 80))
 local heldWrites = whiteWrites
 
 pad:touch_cb(0, 4, 38, 58) -- Outside the 24-unit circle despite being within 24 on each axis.
 pad:touch_cb(0, 1, 20, 40)
 pad:touch_cb(0, 4, 20, 40) -- Duplicate down cannot turn the miss into a hit.
 expect('', at(20, 40), at(100, 80))
-pad:touch_cb(1, 4, 44, 40); expect('1/16:35,1/17:97', at(44, 40), at(100, 80)) -- Exactly on the boundary.
+pad:touch_cb(1, 4, 44, 40); expect('1/16:28,1/17:105', at(44, 40), at(100, 80)) -- Exactly on the boundary.
 pad:touch_cb(2, 4, 44, 40) -- On occupied cyan, not near free amber.
 pad:touch_cb(2, 1, 100, 80); expect('', at(44, 40), at(100, 80))
-pad:touch_cb(3, 4, 100, 80); expect('2/18:112,2/19:39', at(44, 40), at(100, 80))
+pad:touch_cb(3, 4, 100, 80); expect('2/18:118,2/19:33', at(44, 40), at(100, 80))
 pad:touch_cb(0, 4, 55, 55) -- Even with both controls owned, a miss can't become the toggle.
 assert(whiteWrites == heldWrites)
 pad:touch_cb(1, 5, 0, 0)
 pad:touch_cb(0, 1, 44, 40); expect('', at(44, 40), at(100, 80))
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(0, 9, 65, 65); expect('', at(44, 40), at(100, 80)) -- A brief missed tap also releases its ID.
-pad:touch_cb(0, 4, 44, 40); expect('1/16:35,1/17:97', at(44, 40), at(100, 80))
+pad:touch_cb(0, 4, 44, 40); expect('1/16:28,1/17:105', at(44, 40), at(100, 80))
 latched = false
-doubleTap(1, 55, 55)
-emitted(resets)
+doubleTap(1, 64, 0)
+emitted('')
 assert(whiteWrites > heldWrites)
 pad:touch_cb(0, 5, 0, 0)
-pad:touch_cb(3, 5, 0, 0); expect('', nil, nil)
+pad:touch_cb(3, 5, 0, 0); expect(resets, nil, nil)
 pad:touch_cb(2, 1, 44, 40) -- Still ignored in Momentary, and must not block a fresh first finger.
-pad:touch_cb(1, 4, 10, 10); expect('1/16:2,1/17:125', at(10, 10), nil)
+pad:touch_cb(1, 4, 10, 10); expect('1/16:1,1/17:126', at(10, 10), nil)
 pad:touch_cb(2, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0); expect('1/16:0,1/17:0', nil, nil)
 local cyan, amber = at(20, 30), at(100, 90)
@@ -425,35 +427,70 @@ local function freeze()
   latched = true
   pad:touch_cb(0, 5, 0, 0)
   pad:touch_cb(1, 5, 0, 0)
-  expect('1/16:8,1/17:109,2/18:112,2/19:26', cyan, amber)
+  expect('1/16:4,1/17:116,2/18:118,2/19:18', cyan, amber)
 end
 
--- Exit with no held controls, including by double-tapping a pickup point.
+-- Pickup taps, including on an occupied control, never count toward exit.
 freeze()
-pad:touch_cb(3, 9, 20, 30)
-pad:touch_cb(3, 9, 20, 30)
+doubleTap(3, 20, 30)
+expect('1/16:4,1/17:116,1/16:4,1/17:116', cyan, amber)
+pad:touch_cb(3, 9, 60, 60)
+pad:touch_cb(3, 9, 44, 30) -- A's inclusive pickup boundary, not empty.
+expect('1/16:28,1/17:116', at(44,30), amber)
+pad:touch_cb(3, 9, 60, 60)
+expect('', at(44,30), amber)
+doubleTap(3, 90, 25)
 latched = false
-emitted('1/16:8,1/17:109,1/16:8,1/17:109,' .. resets)
+emitted(resets)
 expect('', nil, nil)
+
+-- Only B is claimed on exit. Ignore taps on it even while the owner is down.
+freeze()
+pad:touch_cb(1, 4, 100, 90)
+doubleTap(3, 100, 90)
+expect('2/18:118,2/19:18', cyan, amber)
+for _, x in ipairs({125, 124, 125}) do
+  pad:touch_cb(3, 9, x, 90) -- Empty, pickup boundary, empty: not two empty taps.
+end
+expect('', cyan, amber)
+doubleTap(3, 60, 60)
+latched = false
+emitted('1/16:0,1/17:0')
+pad:touch_cb(1, 1, 127, 0)
+expect('2/18:127,2/19:127', nil, at(127,0))
+pad:touch_cb(1, 5, 127, 0)
+expect('2/18:0,2/19:0', nil, nil)
+
+-- Only A is claimed on exit.
+freeze()
+pad:touch_cb(1, 4, 20, 30)
+emitted('1/16:4,1/17:116')
+doubleTap(3, 60, 60)
+latched = false
+emitted('2/18:0,2/19:0')
+pad:touch_cb(1, 1, 127, 0)
+expect('1/16:127,1/17:127', at(127,0), nil)
+pad:touch_cb(1, 5, 127, 0)
+expect('1/16:0,1/17:0', nil, nil)
 
 local function palette(linked)
   for address = 0, 80 do assert(pink[address] == linked, 'wrong primary color') end
 end
 -- Merge uses continuous surface coordinates, not LED cells. 25 apart stays Dual; exactly 24 merges in Momentary.
 local function startLinked()
-  pad:touch_cb(0, 4, 20, 30); expect('1/16:8,1/17:109', cyan, nil)
-  pad:touch_cb(1, 4, 45, 30); expect('2/18:37,2/19:109', cyan, at(45,30))
+  pad:touch_cb(0, 4, 20, 30); expect('1/16:4,1/17:116', cyan, nil)
+  pad:touch_cb(1, 4, 45, 30); expect('2/18:29,2/19:116', cyan, at(45,30))
   palette(false)
   pad:touch_cb(1, 1, 44, 30)
-  emitted('2/18:35')
+  emitted('2/18:28')
   palette(true)
   assert(light(1, 3, 2) == 80, 'pink ripple starts at A, not B')
-  advance(); emitted('2/18:20') -- Halfway at 10 ms.
-  advance(); expect('2/18:8', cyan, nil)
+  advance(); emitted('2/18:13') -- Halfway at 10 ms.
+  advance(); expect('2/18:4', cyan, nil)
 end
 startLinked()
 pad:touch_cb(1, 1, 90, 90); expect('', cyan, nil)
-pad:touch_cb(0, 1, 22, 31); expect('1/16:10,1/17:108,2/18:10,2/19:108', at(22,31), nil)
+pad:touch_cb(0, 1, 22, 31); expect('1/16:5,1/17:115,2/18:5,2/19:115', at(22,31), nil)
 pad:touch_cb(0, 5, 0, 0); expect('1/16:0,1/17:0,2/18:0,2/19:0', nil, nil)
 pad:touch_cb(1, 1, 90, 90)
 pad:touch_cb(1, 5, 0, 0); expect('', nil, nil)
@@ -474,20 +511,20 @@ emitted(resets)
 expect('', nil, nil)
 -- B crossing frozen A doesn't link until its controlling finger lifts.
 freeze()
-pad:touch_cb(1, 4, 100, 90); expect('2/18:112,2/19:26', cyan, amber)
-pad:touch_cb(1, 1, 20, 30); expect('2/18:8,2/19:109', cyan, cyan)
+pad:touch_cb(1, 4, 100, 90); expect('2/18:118,2/19:18', cyan, amber)
+pad:touch_cb(1, 1, 20, 30); expect('2/18:4,2/19:116', cyan, cyan)
 palette(false)
-pad:touch_cb(1, 1, 20, 55); expect('2/19:76', cyan, at(20,55))
+pad:touch_cb(1, 1, 20, 55); expect('2/19:80', cyan, at(20,55))
 pad:touch_cb(1, 5, 0, 0); expect('', cyan, at(20,55))
 palette(false) -- Just beyond the threshold on release stays Dual.
-pad:touch_cb(1, 4, 20, 54); expect('2/18:8,2/19:78', cyan, at(20,54))
+pad:touch_cb(1, 4, 20, 54); expect('2/18:4,2/19:82', cyan, at(20,54))
 pad:touch_cb(1, 5, 0, 0)
 palette(true)
-expect('2/19:95,2/19:109', cyan, nil)
+expect('2/19:102,2/19:116', cyan, nil)
 pad:touch_cb(1, 4, 90, 90)
 pad:touch_cb(1, 1, 20, 30)
 pad:touch_cb(1, 5, 0, 0); expect('', cyan, nil)
-pad:touch_cb(0, 4, 24, 30); expect('1/16:12,1/17:109,2/18:12,2/19:109', at(24,30), nil)
+pad:touch_cb(0, 4, 24, 30); expect('1/16:7,1/17:116,2/18:7,2/19:116', at(24,30), nil)
 pad:touch_cb(0, 5, 0, 0)
 doubleTap(3, 90, 90)
 latched = false
@@ -500,10 +537,10 @@ pad:touch_cb(0, 4, 20, 30)
 pad:touch_cb(1, 4, 100, 90)
 pad:touch_cb(0, 1, 100, 80)
 palette(false)
-emitted('1/16:8,1/17:109,2/18:112,2/19:26,1/16:112,1/17:39')
+emitted('1/16:4,1/17:116,2/18:118,2/19:18,1/16:118,1/17:33')
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 1, 0, 0)
-pad:touch_cb(1, 5, 0, 0); expect('2/19:32,2/19:39', at(100,80), nil)
+pad:touch_cb(1, 5, 0, 0); expect('2/19:25,2/19:33', at(100,80), nil)
 palette(true)
 
 -- The still-held A owner survives a B drop; ending the gesture cancels any pending interpolation.
@@ -515,26 +552,31 @@ freeze()
 pad:touch_cb(0, 4, 20, 30)
 pad:touch_cb(1, 4, 100, 90)
 pad:touch_cb(1, 1, 30, 40)
-emitted('1/16:8,1/17:109,2/18:112,2/19:26,2/18:18,2/19:97')
+emitted('1/16:4,1/17:116,2/18:118,2/19:18,2/18:11,2/19:105')
 palette(false)
 pad:touch_cb(1, 5, 0, 0)
 palette(true)
 pad:touch_cb(0, 1, 60, 70)
-expect('1/16:58,1/17:54,2/18:58,2/19:54', at(60,70), nil)
+expect('1/16:57,1/17:51,2/18:57,2/19:51', at(60,70), nil)
+doubleTap(1, 60, 70) -- Tapping the claimed linked control cannot exit.
+expect('', at(60,70), nil)
 doubleTap(1, 100, 90)
 latched = false
+emitted('') -- Claimed linked control keeps both MIDI mappings.
+pad:touch_cb(0, 1, 127, 127)
+expect('1/16:127,1/17:0,2/18:127,2/19:0', at(127,127), nil)
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0)
-expect('1/16:0,1/17:0,2/18:0,2/19:0', nil, nil)
+expect('1/16:0,2/18:0', nil, nil)
 
 -- Corner is fully playable, including linking on B's first down and releasing before the first timer tick.
 pad:touch_cb(0, 4, 0, 127)
 pad:touch_cb(1, 4, 8, 120)
 palette(true)
-emitted('1/16:0,1/17:0,2/18:1,2/19:1')
+emitted('1/16:0,1/17:0,2/18:1,2/19:0')
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0)
-emitted('2/18:0,2/19:0')
+emitted('2/18:0') -- Y was already inside the zero taper.
 advance(250)
 palette(true)
 assert(light(1, 8, 0) == 20, 'released merge ripple must reach the opposite corner in pink')
@@ -566,13 +608,13 @@ expect('', nil, nil)
 -- Park A near bottom-left while B plays. Jitter inside A's taper must stay silent.
 pad:touch_cb(0, 4, 2, 126)
 pad:touch_cb(1, 4, 95, 32)
-emitted('1/16:0,1/17:0,2/18:107,2/19:107')
-pad:touch_cb(0, 1, 4, 123)
+emitted('1/16:0,1/17:0,2/18:114,2/19:114')
+pad:touch_cb(0, 1, 7, 120)
 pad:touch_cb(1, 1, 127, 0)
 emitted('2/18:127,2/19:127')
-pad:touch_cb(0, 1, 5, 122)
+pad:touch_cb(0, 1, 8, 119)
 emitted('1/16:1,1/17:1')
-pad:touch_cb(0, 5, 5, 122)
+pad:touch_cb(0, 5, 8, 119)
 pad:touch_cb(1, 5, 127, 0)
 expect(resets, nil, nil)
 
@@ -581,9 +623,9 @@ local previous
 for raw = 0, 127 do
   pad:touch_cb(0, raw == 0 and 4 or 1, raw, 127 - raw)
   local t = raw / 127
-  local cc = math.floor(127 * t * t * (3 - 2 * t) + 0.5)
-  if raw <= 4 then assert(cc == 0) end
-  if raw >= 123 then assert(cc == 127) end
+  local cc = math.floor(127 * t^2 / (t^2 + (1-t)^2) + 0.5)
+  if raw <= 7 then assert(cc == 0) end
+  if raw >= 120 then assert(cc == 127) end
   emitted(cc ~= previous and ('1/16:' .. cc .. ',1/17:' .. cc) or '')
   previous = cc
 end

@@ -56,7 +56,7 @@ function inspectEvent(script, compactVoiceFields = false) {
           if (compactVoiceFields) fields.set(node.identifier, voiceFields.get(field));
           return;
         }
-        if (node.base.name === 'math' && node.indexer === '.' && ['abs', 'min', 'max'].includes(field)) return;
+        if (node.base.name === 'math' && node.indexer === '.' && ['abs', 'floor', 'min', 'max'].includes(field)) return;
         const ok = node.indexer === ':' ? methods.has(field) || ['tim', 'map'].includes(field) : field === 'touch_cb';
         if (node.base.name !== 'self' || !ok) throw new Error('Unsupported device member: ' + field);
       }
