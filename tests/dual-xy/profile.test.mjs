@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import fengari from 'fengari';
-import { buildProfile, validateTouchSetup } from '../../tools/build-profile.mjs';
+import { initLuaFormatter } from '@intechstudio/grid-protocol';
+import { buildProfile, packEvent, validateTouchSetup } from '../../tools/build-profile.mjs';
 
 const profile = JSON.parse(await readFile(new URL('../../profiles/dual-xy.json', import.meta.url), 'utf8'));
 
@@ -14,6 +15,20 @@ test('checked-in profile matches build, including all five events', async () => 
 test('build rejects unknown globals and element methods', () => {
   assert.throws(() => validateTouchSetup('fake_led(1)'), /Unsupported/);
   assert.throws(() => validateTouchSetup('self:fake_led(1)'), /Unsupported/);
+});
+
+test('packing preserves table keys, strings and locals that shadow a packed global', async () => {
+  await initLuaFormatter();
+  const script = packEvent(`
+    XYA = 7
+    local Za = 1
+    local values = {XYA = 3}
+    return XYA + Za + values['XYA']
+  `);
+  const { lua, lauxlib, to_luastring } = fengari;
+  const state = lauxlib.luaL_newstate();
+  assert.equal(lauxlib.luaL_dostring(state, to_luastring(script)), lua.LUA_OK);
+  assert.equal(lua.lua_tointeger(state, -1), 11);
 });
 
 test('packed Lua drives the expected MIDI and LEDs', async () => {

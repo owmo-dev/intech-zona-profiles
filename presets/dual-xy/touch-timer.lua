@@ -1,4 +1,4 @@
-if XYA and XYB and XYTicking then
+if XYPhase then
   local function decay(level)
     local next_level = level < 0 and -level // 3 or level * TRAIL_RETAIN // 100
     return next_level >= TRAIL_CUTOFF and next_level or 0
@@ -28,12 +28,10 @@ if XYA and XYB and XYTicking then
       local level = v.pixels[cell]
       if v.ink[cell] == 0 and (level < 0 or fade and level > 0) then
         level = decay(level)
-        v.pixels[cell] = level
-        led_value(led_address_get(0, cell), v.layer, level)
+        v.draw(cell, level)
         more = more or level > 0
       end
     end
   end
-  XYTicking = more
-  if more then timer_start(0, 10) end
+  if more then timer_start(0, 10) else XYPhase = nil end
 end

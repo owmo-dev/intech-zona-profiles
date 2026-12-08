@@ -1,7 +1,7 @@
 {
   "id": "922def55-d728-452a-83f4-705e7bb8b487",
   "name": "Dual XY",
-  "description": "Dual X/Y stars with press ripples in Momentary. In Hold, touch near either frozen star to move it independently.",
+  "description": "Dual X/Y stars with near-touch pickup in Hold. Exit Hold with the third-finger toggle or a double-tap outside both stars.",
   "createdAt": "2026-12-08T00:00:00.000Z",
-  "modifiedAt": "2026-12-08T01:25:15.283Z"
+  "modifiedAt": "2026-12-08T05:36:45.878Z"
 }

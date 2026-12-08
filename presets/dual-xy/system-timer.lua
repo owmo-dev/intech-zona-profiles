@@ -15,11 +15,13 @@ function XYPaint(v)
     end
     v.ink[cell] = level
     if level ~= 0 and level ~= v.pixels[cell] then
-      v.pixels[cell] = level
-      led_value(led_address_get(0, cell), v.layer, abs(level))
+      v.draw(cell, level)
     end
   end
-  XYWake()
+  if not XYPhase then
+    XYPhase = 0
+    timer_start(0, 10)
+  end
 end
 
 local function nearest(value)
@@ -27,12 +29,14 @@ local function nearest(value)
   return (eighths + 4) // 8
 end
 
-function XYClosestIsA(x, y)
-  local function distance(v)
-    local dx, dy = x - v.last_x, 127 - y - v.last_y
-    return dx * dx + dy * dy
+function XYPick(a, b, x, y)
+  if not XYLatch and not (a and b) then
+    return not a and XYA or XYB
   end
-  return distance(XYA) <= distance(XYB)
+  local da, db = XYA.pickupDistance(x, y), XYB.pickupDistance(x, y)
+  if da and not a and (b or not db or da <= db) then return XYA end
+  if db and not b then return XYB end
+  return nil, not da and not db
 end
 
 function XYMove(v, x, y, first)
@@ -42,7 +46,7 @@ function XYMove(v, x, y, first)
   v.x, v.y = x, y
   if first and not XYLatch then
     v.ox, v.oy, v.radius = x, y, 2
-    XYTicking = false
+    XYPhase = nil
   end
   XYPaint(v)
 end

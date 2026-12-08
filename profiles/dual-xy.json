@@ -1,9 +1,9 @@
 {
   "id": "922def55-d728-452a-83f4-705e7bb8b487",
   "name": "Dual XY",
-  "description": "Dual X/Y stars with press ripples in Momentary. In Hold, touch near either frozen star to move it independently.",
+  "description": "Dual X/Y stars with near-touch pickup in Hold. Exit Hold with the third-finger toggle or a double-tap outside both stars.",
   "createdAt": "2026-12-08T00:00:00.000Z",
-  "modifiedAt": "2026-12-08T01:25:15.283Z",
+  "modifiedAt": "2026-12-08T05:36:45.878Z",
   "type": "ZONA",
   "version": {
     "major": "1",
@@ -17,11 +17,11 @@
       "events": [
         {
           "event": 0,
-          "config": "--[[@cb]]self:txmi(0)self:tymi(0)self:txma(127)self:tyma(127)local id_a,id_b,switch,blocked local held={}local function lift(v)if XYLatch then return end v.send(0,0)v.x,v.radius=nil,nil XYPaint(v)end self.touch_cb=function(_,id,event,x,y)local down=(event==4 or event==9)and not held[id]if down then held[id]=true if not blocked then if not id_a and(id_b or not XYLatch or XYClosestIsA(x,y))then id_a=id elseif not id_b then id_b=id elseif not switch then switch=id XYMode(not XYLatch)end end end if down or event==1 then if id==id_a then XYMove(XYA,x,y,down)elseif id==id_b then XYMove(XYB,x,y,down)end end if event==3 or event>=5 then held[id]=nil if id==id_a then lift(XYA)if not XYLatch and id_b then lift(XYB)id_b=nil end id_a=nil blocked=not XYLatch elseif id==id_b then lift(XYB)id_b=nil elseif id==switch then switch=nil end if not next(held)then blocked=false end end end"
+          "config": "--[[@cb]]self:txmi(0)self:tymi(0)self:txma(127)self:tyma(127)local c,a,h,b local g,i={},{}local d=0 self.touch_cb=function(_,f,e,x,y)local j=(e==4 or e==9)and not g[f]and not i[f]if j then local v,k=Zk(c,a,x,y)d=k and d+1 or 0 g[f]=true if not b then if not c or not a then if v==Za then c=f elseif v==Zb then a=f else g[f],i[f]=nil,true end elseif not h then h=f Zh(not Zl,c,a)end end end if j or e==1 then if f==c then Zm(Za,x,y,j)elseif f==a then Zm(Zb,x,y,j)end end if e==3 or e>=5 then g[f],i[f]=nil,nil if f==c then Zu(Za)if not Zl and a then Zu(Zb)a=nil end c=nil b=not Zl elseif f==a then Zu(Zb)a=nil elseif f==h then h=nil end if not next(g)then b=false end end end self.gesture1_cb=function(_,f,e)if e==4 and Zl and d>=2 then Zh(false,c,a)if not c then b,a=a,nil end end end"
         },
         {
           "event": 6,
-          "config": "--[[@cb]]if XYA and XYB and XYTicking then local function decay(level)local next_level=level<0 and -level//3 or level*55//100 return next_level>=8 and next_level or 0 end XYPhase=(XYPhase+1)%3 local fade=XYPhase==0 local more=not fade if fade and XYWhite>0 then XYWhite=decay(XYWhite)for cell=0,80 do local level=XYWhite if XYLatch and(cell<9 or cell>=72 or cell%9==0 or cell%9==8)then level=math.max(level,40)end glp(glag(0,cell),0,level)end more=XYWhite>0 end for _,v in ipairs({XYA,XYB})do if v.radius then local edge=math.max(v.ox,8-v.ox)+math.max(v.oy,8-v.oy)v.radius=v.radius<edge and v.radius+1 or nil XYPaint(v)more=more or v.radius end for cell=0,80 do local level=v.pixels[cell]if v.ink[cell]==0 and(level<0 or fade and level>0)then level=decay(level)v.pixels[cell]=level glp(glag(0,cell),v.layer,level)more=more or level>0 end end end XYTicking=more if more then gtt(0,10)end end"
+          "config": "--[[@cb]]if Zt then local function d(b)local g=b<0 and -b//3 or b*55//100 return g>=8 and g or 0 end Zt=(Zt+1)%3 local e=Zt==0 local a=not e if e and Zw>0 then Zw=d(Zw)for c=0,80 do local b=Zw if Zl and(c<9 or c>=72 or c%9==0 or c%9==8)then b=math.max(b,40)end glp(glag(0,c),0,b)end a=Zw>0 end for _,v in ipairs({Za,Zb})do if v.radius then local f=math.max(v.ox,8-v.ox)+math.max(v.oy,8-v.oy)v.radius=v.radius<f and v.radius+1 or nil Zp(v)a=a or v.radius end for c=0,80 do local b=v.pixels[c]if v.ink[c]==0 and(b<0 or e and b>0)then b=d(b)v.draw(c,b)a=a or b>0 end end end if a then gtt(0,10)else Zt=nil end end"
         }
       ]
     },
@@ -30,7 +30,7 @@
       "events": [
         {
           "event": 0,
-          "config": "--[[@cb]]self:tim()XYLatch,XYTicking,XYWhite=false,false,0 local function voice(layer,red,green,blue,x_channel,x_cc,y_channel,y_cc)local v={layer=layer,pixels={},ink={},last_x=0,last_y=0}for cell=0,80 do local led=glag(0,cell)gls(led,layer,0)glf(led,layer,0)glc(led,layer,red,green,blue,1)glp(led,layer,0)if layer==1 then glp(led,0,0)end v.pixels[cell]=0 end v.send=function(x,y,first)if first or x~=v.last_x then gms(x_channel,176,x_cc,x)end if first or y~=v.last_y then gms(y_channel,176,y_cc,y)end v.last_x,v.last_y=x,y end return v end XYA=voice(1,0,160,220,0,16,0,17)XYB=voice(2,220,100,0,1,18,1,19)function XYMode(on)XYLatch=on XYWhite=255 for cell=0,80 do local led=glag(0,cell)glc(led,0,255,255,255,1)glpfs(led,0,255,0,0)end for _,v in ipairs({XYA,XYB})do v.radius=nil XYPaint(v)end end function XYWake()if not XYTicking then XYTicking,XYPhase=true,0 gtt(0,10)end end"
+          "config": "--[[@cb]]self:tim()Zl,Zt,Zw=false,nil,0 local function f(r,u,t,s,m,l,j,i)local v={pixels={},ink={}}local h,g=0,0 for e=0,80 do local d=glag(0,e)glc(d,r,u,t,s,1)glpfs(d,r,0,0,0)if r==1 then glp(d,0,0)end v.pixels[e]=0 end v.draw=function(e,q)v.pixels[e]=q glp(glag(0,e),r,math.abs(q))end v.pickupDistance=function(x,y)local p,o=x-h,127-y-g local n=p*p+o*o if n<=256 then return n end end v.send=function(x,y,k)if k or x~=h then gms(m,176,l,x)end if k or y~=g then gms(j,176,i,y)end h,g=x,y end return v end Za=f(1,0,160,220,0,16,0,17)Zb=f(2,220,100,0,1,18,1,19)function Zh(c,a,b)Zl=c Zw=255 for e=0,80 do local d=glag(0,e)glc(d,0,255,255,255,1)glpfs(d,0,255,0,0)end for _,v in ipairs({Za,Zb})do v.radius=nil if not c and(not a or(v==Zb and not b))then Zu(v)else Zp(v)end end end function Zu(v)if Zl then return end v.send(0,0)v.x,v.radius=nil,nil Zp(v)end"
         },
         {
           "event": 4,
@@ -38,7 +38,7 @@
         },
         {
           "event": 6,
-          "config": "--[[@cb]]local abs=math.abs function XYPaint(v)for cell=0,80 do local x,y=cell%9,cell//9 local level=0 if v.x then local dist=abs(x-v.x)+abs(y-v.y)if dist<=1 then level=255-40*dist elseif v.radius and abs(x-v.ox)+abs(y-v.oy)==v.radius then local crest=204-(v.radius-2)*164//14 level=-crest end end v.ink[cell]=level if level~=0 and level~=v.pixels[cell]then v.pixels[cell]=level glp(glag(0,cell),v.layer,abs(level))end end XYWake()end local function nearest(value)local eighths=(value*64+63)//127 return(eighths+4)//8 end function XYClosestIsA(x,y)local function distance(v)local dx,dy=x-v.last_x,127-y-v.last_y return dx*dx+dy*dy end return distance(XYA)<=distance(XYB)end function XYMove(v,x,y,first)v.send(x,127-y,first)x,y=nearest(x),nearest(y)if not first and x==v.x and y==v.y then return end v.x,v.y=x,y if first and not XYLatch then v.ox,v.oy,v.radius=x,y,2 XYTicking=false end XYPaint(v)end"
+          "config": "--[[@cb]]local l=math.abs function Zp(v)for j=0,80 do local x,y=j%9,j//9 local i=0 if v.x then local m=l(x-v.x)+l(y-v.y)if m<=1 then i=255-40*m elseif v.radius and l(x-v.ox)+l(y-v.oy)==v.radius then local k=204-(v.radius-2)*164//14 i=-k end end v.ink[j]=i if i~=0 and i~=v.pixels[j]then v.draw(j,i)end end if not Zt then Zt=0 gtt(0,10)end end local function d(h)local g=(h*64+63)//127 return(g+4)//8 end function Zk(a,b,x,y)if not Zl and not(a and b)then return not a and Za or Zb end local f,e=Za.pickupDistance(x,y),Zb.pickupDistance(x,y)if f and not a and(b or not e or f<=e)then return Za end if e and not b then return Zb end return nil,not f and not e end function Zm(v,x,y,c)v.send(x,127-y,c)x,y=d(x),d(y)if not c and x==v.x and y==v.y then return end v.x,v.y=x,y if c and not Zl then v.ox,v.oy,v.radius=x,y,2 Zt=nil end Zp(v)end"
         }
       ]
     }

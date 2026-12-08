@@ -4,6 +4,7 @@
   "additionalProperties": false,
   "required": ["x", "y", "secondX", "secondY"],
   "properties": {
+    "holdPickupRadius": { "type": "integer", "minimum": 0, "maximum": 180, "default": 16 },
     "trailDecayPercent": { "type": "integer", "minimum": 1, "maximum": 100, "default": 45 },
     "trailCutoff": { "type": "integer", "minimum": 1, "maximum": 255, "default": 8 },
     "x": { "$ref": "#/definitions/axis" },

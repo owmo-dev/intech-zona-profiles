@@ -20,6 +20,6 @@ Replace **3** with the slot you want to replace (1–4). There is no default. Up
 
 ## Develop
 
-Edit Lua and defaults in `presets/`, then run `npm run build` and `npm test`. Commit the rebuilt default in `profiles/`; never edit the packed Lua there. The builder checks the settings schema, device API names and per-event size against the pinned [Grid protocol](https://github.com/intechstudio/grid-protocol). Tests execute the packed touch handler and exercise slot selection on a simulated device.
+Edit Lua and defaults in `presets/`, then run `npm run build` and `npm test`. The build reports packed bytes per event (908 max). Commit the rebuilt default in `profiles/`; never edit the packed Lua there. The builder checks the settings schema, device API names and per-event size against the pinned [Grid protocol](https://github.com/intechstudio/grid-protocol). Tests execute the packed touch handler and exercise slot selection on a simulated device.
 
 `tools/` holds the builder and USB uploader. `local/` and `build/` are ignored for future personal configurations; this first version installs defaults only.

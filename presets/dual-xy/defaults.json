@@ -1,4 +1,5 @@
 {
+  "holdPickupRadius": 16,
   "trailDecayPercent": 45,
   "trailCutoff": 8,
   "x": { "channel": 1, "cc": 16 },

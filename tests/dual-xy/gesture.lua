@@ -23,8 +23,13 @@ local api = {
     assert(r == rgb[1] and g == rgb[2] and b == rgb[3] and black_min == 1)
   end,
   glpfs = function(address, layer, phase, rate, shape)
-    assert(layer == 0 and shape == 0 and rate == 0 and phase == 255)
-    flashes = flashes + 1
+    assert(colors[layer] and shape == 0 and rate == 0)
+    if layer == 0 then
+      assert(phase == 255)
+      flashes = flashes + 1
+    else
+      assert(phase == 0)
+    end
     lights[layer][address] = phase
   end,
   glp = function(address, layer, phase) lights[layer][address] = phase end,
@@ -143,13 +148,13 @@ pad:touch_cb(2, 4, 64, 64);  expect('', at(0, 0), at(127, 0))
 pad:touch_cb(1, 1, 120, 64); expect('2/18:120,2/19:63', at(0, 0), at(120, 64))
 pad:touch_cb(1, 5, 0, 0);    expect('', at(0, 0), at(120, 64)) -- B first: its marker stays.
 pad:touch_cb(0, 1, 24, 96);  expect('1/16:24,1/17:31', at(24, 96), at(120, 64))
-pad:touch_cb(1, 4, 127, 0);  expect('2/18:127,2/19:127', at(24, 96), at(127, 0))
-pad:touch_cb(2, 5, 64, 64);  expect('', at(24, 96), at(127, 0)) -- Mode finger has lifted.
-pad:touch_cb(0, 5, 0, 0);    expect('', at(24, 96), at(127, 0)) -- A first: both stay.
+pad:touch_cb(1, 4, 120, 64); expect('2/18:120,2/19:63', at(24, 96), at(120, 64))
+pad:touch_cb(2, 5, 64, 64);  expect('', at(24, 96), at(120, 64)) -- Mode finger has lifted.
+pad:touch_cb(0, 5, 0, 0);    expect('', at(24, 96), at(120, 64)) -- A first: both stay.
 pad:touch_cb(1, 1, 60, 60);  expect('2/18:60,2/19:67', at(24, 96), at(60, 60)) -- B moves alone.
-pad:touch_cb(3, 4, 32, 32);  expect('1/16:32,1/17:95', at(32, 32), at(60, 60)) -- New ID reclaims A.
-pad:touch_cb(1, 1, 60, 61);  expect('2/19:66', at(32, 32), at(60, 61)) -- Same B, no new down.
-pad:touch_cb(3, 1, 33, 32);  expect('1/16:33', at(33, 32), at(60, 61))
+pad:touch_cb(3, 4, 24, 96);  expect('1/16:24,1/17:31', at(24, 96), at(60, 60)) -- New ID reclaims A.
+pad:touch_cb(1, 1, 60, 61);  expect('2/19:66', at(24, 96), at(60, 61)) -- Same B, no new down.
+pad:touch_cb(3, 1, 33, 32);  expect('1/16:33,1/17:95', at(33, 32), at(60, 61))
 pad:touch_cb(3, 5, 0, 0);    expect('', at(33, 32), at(60, 61))
 pad:touch_cb(1, 5, 0, 0);    expect('', at(33, 32), at(60, 61)) -- Both lifted: both Hold stars stay.
 -- B is nearer. It stays owned even when dragged past A, and the next finger gets A.
@@ -163,7 +168,7 @@ pad:touch_cb(1, 5, 0, 0);    expect('', at(34, 32), at(32, 32))
 -- Both stars occupy the same LED. Full-resolution distance picks B; a tie picks A.
 pad:touch_cb(1, 9, 32, 32);  expect('2/18:32,2/19:95', at(34, 32), at(32, 32))
 pad:touch_cb(1, 4, 33, 32);  expect('1/16:33,1/17:95', at(33, 32), at(32, 32))
-pad:touch_cb(0, 4, 64, 64);  expect('2/18:64,2/19:63', at(33, 32), at(64, 64))
+pad:touch_cb(0, 4, 32, 32);  expect('2/18:32,2/19:95', at(33, 32), at(32, 32))
 -- Separate the stars vertically and pick up B first again before switching modes.
 pad:touch_cb(0, 1, 33, 110); expect('2/18:33,2/19:17', at(33, 32), at(33, 110))
 pad:touch_cb(0, 5, 0, 0)
@@ -250,8 +255,8 @@ settle()
 frame(1, at(40, 32))
 frame(2, at(96, 96))
 
-pad:touch_cb(1, 4, 0, 0)
-pad:touch_cb(0, 4, 127, 127)
+pad:touch_cb(1, 4, 40, 32)
+pad:touch_cb(0, 4, 96, 96)
 assert(light(1, 3, 0) == 0, 're-touch in Hold must not start a ripple')
 latched = false
 pad:touch_cb(2, 9, 32, 32)
@@ -259,7 +264,7 @@ whiteFrame(255)
 settle()
 before = snapshot(1)
 pad:touch_cb(1, 5, 0, 0)
-assert(light(1, 0, 0) == before[0], 'release should not erase the footprint')
+assert(light(1, 3, 2) == before[21] and before[21] == 255, 'release should not erase the footprint')
 advance()
 advance()
 advance()
@@ -267,3 +272,95 @@ for cell = 0, 80 do assert(light(1, cell % 9, cell // 9) == faded(before[cell]))
 settle()
 frame(1, nil)
 frame(2, nil)
+
+-- A Hold miss is ignored for its contact lifetime, even across a mode change.
+pad:touch_cb(0, 5, 0, 0)
+midi = {}
+pad:touch_cb(0, 4, 20, 40)
+pad:touch_cb(1, 4, 100, 80)
+latched = true
+pad:touch_cb(2, 9, 60, 60)
+pad:touch_cb(0, 5, 0, 0)
+pad:touch_cb(1, 5, 0, 0)
+expect('1/16:20,1/17:87,2/18:100,2/19:47', at(20, 40), at(100, 80))
+local held_flashes = flashes
+
+pad:touch_cb(0, 4, 32, 52) -- Twelve units on each axis: just outside the 16-unit circle.
+pad:touch_cb(0, 1, 20, 40)
+pad:touch_cb(0, 4, 20, 40) -- Duplicate down cannot turn the miss into a hit.
+expect('', at(20, 40), at(100, 80))
+pad:touch_cb(1, 4, 36, 40); expect('1/16:36,1/17:87', at(36, 40), at(100, 80)) -- Exactly on the boundary.
+pad:touch_cb(2, 4, 36, 40) -- On occupied cyan, not near free amber.
+pad:touch_cb(2, 1, 100, 80); expect('', at(36, 40), at(100, 80))
+pad:touch_cb(3, 4, 100, 80); expect('2/18:100,2/19:47', at(36, 40), at(100, 80))
+pad:touch_cb(0, 4, 55, 55) -- Even with both controls owned, a miss can't become the toggle.
+assert(flashes == held_flashes)
+pad:touch_cb(1, 5, 0, 0)
+pad:touch_cb(0, 1, 36, 40); expect('', at(36, 40), at(100, 80))
+pad:touch_cb(0, 5, 0, 0)
+pad:touch_cb(0, 9, 60, 60); expect('', at(36, 40), at(100, 80)) -- A brief missed tap also releases its ID.
+pad:touch_cb(0, 4, 36, 40); expect('1/16:36,1/17:87', at(36, 40), at(100, 80))
+latched = false
+pad:touch_cb(1, 9, 55, 55); expect('', at(36, 40), at(100, 80))
+assert(flashes == held_flashes + 81)
+pad:touch_cb(0, 5, 0, 0)
+pad:touch_cb(3, 5, 0, 0); expect('1/16:0,1/17:0,2/18:0,2/19:0', nil, nil)
+pad:touch_cb(2, 1, 36, 40) -- Still ignored in Momentary, and must not block a fresh first finger.
+pad:touch_cb(1, 4, 10, 10); expect('1/16:10,1/17:117', at(10, 10), nil)
+
+-- Firmware dispatches raw touches before recognized gestures. Use the touch locations
+-- in the same coordinate system as pickup, not the unscaled gesture coordinates.
+pad:touch_cb(2, 5, 0, 0)
+pad:touch_cb(1, 5, 0, 0); expect('1/16:0,1/17:0', nil, nil)
+local cyan, amber = at(20, 30), at(100, 90)
+local function freeze()
+  pad:touch_cb(0, 4, 20, 30)
+  pad:touch_cb(1, 4, 100, 90)
+  pad:touch_cb(2, 9, 60, 60)
+  latched = true
+  pad:touch_cb(0, 5, 0, 0)
+  pad:touch_cb(1, 5, 0, 0)
+  expect('1/16:20,1/17:97,2/18:100,2/19:37', cyan, amber)
+end
+local function doubleTap(x, y)
+  pad:touch_cb(3, 9, x, y)
+  pad:touch_cb(3, 9, x, y)
+  pad:gesture1_cb(0, 4, x * 8, y * 8)
+end
+
+freeze()
+pad:touch_cb(3, 9, 60, 60)
+pad:gesture1_cb(0, 3, 480, 480) -- An empty single tap doesn't exit.
+expect('', cyan, amber)
+doubleTap(20, 30); expect('1/16:20,1/17:97,1/16:20,1/17:97', cyan, amber)
+doubleTap(100, 90); expect('2/18:100,2/19:37,2/18:100,2/19:37', cyan, amber)
+local prior = flashes
+-- A touch on the pickup boundary followed by an empty touch isn't an empty pair.
+pad:touch_cb(3, 9, 36, 30)
+pad:touch_cb(3, 9, 53, 30)
+pad:gesture1_cb(0, 4, 424, 240)
+expect('1/16:36,1/17:97', at(36, 30), amber)
+doubleTap(60, 60)
+latched = false
+whiteFrame(255)
+expect('1/16:0,1/17:0,2/18:0,2/19:0', nil, nil)
+assert(flashes == prior + 81)
+doubleTap(60, 60) -- Ordinary Momentary taps, never a shortcut into Hold.
+expect('1/16:60,1/17:67,1/16:0,1/17:0,1/16:60,1/17:67,1/16:0,1/17:0', nil, nil)
+assert(flashes == prior + 81)
+
+freeze()
+pad:touch_cb(0, 4, 20, 30); expect('1/16:20,1/17:97', cyan, amber)
+doubleTap(60, 60)
+latched = false
+expect('2/18:0,2/19:0', cyan, nil) -- A is still physically held.
+pad:touch_cb(0, 5, 0, 0); expect('1/16:0,1/17:0', nil, nil)
+
+freeze()
+pad:touch_cb(1, 4, 100, 90); expect('2/18:100,2/19:37', cyan, amber)
+doubleTap(100, 90); expect('', cyan, amber) -- Occupied stars are protected too.
+doubleTap(60, 60)
+latched = false
+expect('1/16:0,1/17:0,2/18:0,2/19:0', nil, nil) -- In Momentary, B requires A.
+pad:touch_cb(1, 1, 60, 60)
+pad:touch_cb(1, 5, 0, 0); expect('', nil, nil)
