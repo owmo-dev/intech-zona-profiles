@@ -1,4 +1,4 @@
-XYDivisor, XYBeat, XYLatch, XYLinked, XYReturning, XYSync = 1
+XYLayers, XYPhase, XYLatch, XYLinked, XYSync = nil
 self:map()
 self:tim()
 
@@ -6,13 +6,17 @@ self:tim()
 function XYWake(rearm)
   if rearm or not XYPhase then
     XYPhase = XYPhase or 0
-    XYArmed = micros()
     timer_start(0, XYPhase % 3 == 0 and 10 or 5)
   end
 end
 
+-- Rounded cubic smoothstep on the 7-bit MIDI range. Touch geometry stays linear.
+local function curve(value)
+  return (value * value * (381 - 2 * value) + 8064) // 16129
+end
+
 local function voice(layer, red, green, blue, x_channel, x_cc, y_channel, y_cc, top_x)
-  local v, last_x, last_y = {pixels = {}, ink = {}}
+  local v = {pixels = {}, ink = {}}
   function v.color(r, g, b, clear)
     for cell = 0, GRID_LAST_CELL do
       local address = led_address_get(0, cell)
@@ -35,11 +39,13 @@ local function voice(layer, red, green, blue, x_channel, x_cc, y_channel, y_cc, 
         return squared <= PROXIMITY_SQUARED and squared
       end
     end
+    local last_x, last_y
     function v.send(x, y, first, halfway)
       if halfway then x, y = (v.rawX + x) // 2, (v.rawY + y) // 2 end
-      if first or x ~= last_x then midi_send(x_channel, 176, x_cc, x) end
-      if first or y ~= last_y then midi_send(y_channel, 176, y_cc, 127 - y) end
-      last_x, last_y = x, y
+      local out_x, out_y = curve(x), curve(127 - y)
+      if first or out_x ~= last_x then midi_send(x_channel, 176, x_cc, out_x) end
+      if first or out_y ~= last_y then midi_send(y_channel, 176, y_cc, out_y) end
+      last_x, last_y = out_x, out_y
       if XYLinked and layer == 1 then
         XYSync = nil
         XYB.send(x, y, first)
@@ -53,13 +59,3 @@ XYWhite = voice(0, 255, 255, 255)
 XYA = voice(1, A_RED, A_GREEN, A_BLUE, A_X_CH, A_X_CC, A_Y_CH, A_Y_CC, GRID_LAST_AXIS)
 XYB = voice(2, B_RED, B_GREEN, B_BLUE, B_X_CH, B_X_CC, B_Y_CH, B_Y_CC, 0)
 XYLayers = {XYA, XYB, XYWhite}
-
-function XYLift(v)
-  if XYLatch then
-    XYMerge()
-  elseif v.x then
-    v.send(0, 127)
-    XYLinked, v.x = nil
-    XYPaint(v, true) -- The release may be the last input if the clock disappears.
-  end
-end

@@ -20,17 +20,17 @@ function aliases(type, names) {
 // Stable, Z-prefixed private globals shared by packed events.
 const privateGlobals = new Map(Object.entries({
   XYA: 'Za', XYB: 'Zb', XYLatch: 'Zl', XYLift: 'Zu', XYMove: 'Zm',
-  XYPick: 'Zk', XYPhase: 'Zt', XYWhite: 'Zw', XYMode: 'Zh', XYPaint: 'Zp', XYReturning: 'Zr',
-  XYLinked: 'Zj', XYMerge: 'Zg', XYSync: 'Zs', XYBeat: 'Zq', XYRelease: 'Ze',
-  XYWave: 'Zf', XYLayers: 'Zo', XYStars: 'Zi', XYDivisor: 'Zv', XYPeak: 'Zx', XYWake: 'Zn', XYArmed: 'Zd'
+  XYPick: 'Zk', XYPhase: 'Zt', XYWhite: 'Zw', XYMode: 'Zh', XYPaint: 'Zp',
+  XYLinked: 'Zj', XYMerge: 'Zg', XYSync: 'Zs', XYTap: 'Zq',
+  XYWave: 'Zf', XYLayers: 'Zo', XYWake: 'Zn'
 }));
 const packedGlobals = new Set(privateGlobals.values());
 // Dual XY reserves these named table keys for its voice records across events.
 const voiceFields = new Map(Object.entries({
   pixels: 'p', ink: 'i', color: 'c', send: 's', draw: 'd', rawX: 'u', rawY: 'v',
-  distance: 'k', x: 'x', y: 'y', radius: 'r', start: 't', interval: 'w'
+  distance: 'k', x: 'x', y: 'y', radius: 'r', start: 't'
 }));
-const allowed = aliases('global', ['led_address_get', 'led_animation_phase_rate_type', 'led_color', 'led_value', 'midi_send', 'timer_start', 'micros', 'rx_mode', 'page_load', 'page_next']);
+const allowed = aliases('global', ['led_address_get', 'led_animation_phase_rate_type', 'led_color', 'led_value', 'midi_send', 'timer_start', 'micros', 'page_load', 'page_next']);
 for (const name of ['self', 'next', 'ipairs', 'math', ...privateGlobals.keys()]) allowed.add(name);
 const methods = aliases('touch', ['touch_x_min', 'touch_y_min', 'touch_x_max', 'touch_y_max']);
 
@@ -57,7 +57,7 @@ function inspectEvent(script, compactVoiceFields = false) {
           return;
         }
         if (node.base.name === 'math' && node.indexer === '.' && ['abs', 'min', 'max'].includes(field)) return;
-        const ok = node.indexer === ':' ? methods.has(field) || ['tim', 'map'].includes(field) : ['touch_cb', 'gesture1_cb', 'rtmrx_cb'].includes(field);
+        const ok = node.indexer === ':' ? methods.has(field) || ['tim', 'map'].includes(field) : field === 'touch_cb';
         if (node.base.name !== 'self' || !ok) throw new Error('Unsupported device member: ' + field);
       }
     }

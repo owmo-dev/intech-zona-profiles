@@ -6,7 +6,7 @@ function XYPaint(v, reset)
     local level = 0
     local dist = v.x and (abs(x - v.x) + abs(y - v.y)) or 2 -- Outside the five-pixel star.
     if dist <= 1 then
-      level = (255 - 40 * dist) // XYDivisor
+      level = 255 - 40 * dist
     else
       for _, wave in ipairs(v) do
         if abs(x - wave.x) + abs(y - wave.y) == wave.radius then
@@ -16,8 +16,7 @@ function XYPaint(v, reset)
     end
     v.ink[cell] = level
     local previous = v.pixels[cell] or 0
-    -- When a beat ends, decay to the playing brightness rather than snapping down.
-    if level > previous or dist <= 1 and (reset or XYDivisor == 1) and level < previous then
+    if level > previous or dist <= 1 and level < previous then
       v.draw(cell, level)
     end
   end
@@ -30,12 +29,11 @@ function XYPick(a, b, x, y)
   local da, db = XYA.distance(x, y), XYB.distance(x, y)
   if da and not a and (b or not db or da <= db) then return XYA end
   if not b and db then return XYB end
-  return nil, not (da or db)
+  return nil
 end
 
 function XYMove(v, x, y, first)
-  -- During the glide, keep the last touch as its fixed origin.
-  if not XYReturning then v.rawX, v.rawY = x, y end
+  v.rawX, v.rawY = x, y
   v.send(x, y, first)
   x, y = (x + 9) // 16, (y + 9) // 16
   if first and not XYLatch then
@@ -46,12 +44,13 @@ function XYMove(v, x, y, first)
     v.x, v.y = x, y
     XYPaint(v)
   end
-  if not XYLatch and not XYReturning then XYMerge() end
+  if not XYLatch then XYMerge() end
 end
 
 function XYMerge()
   local a, b = XYA, XYB
   if b.x and a.distance(b.rawX, b.rawY) then
+    if not XYLatch then XYTap() end
     XYLinked = true
     XYSync = 2
     b.x = nil

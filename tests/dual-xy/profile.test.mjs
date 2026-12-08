@@ -67,7 +67,7 @@ test('partial slot settings drive MIDI and all three palettes without changing f
     local function noop() end
     local colors, lit, midi = {}, {[0] = {}, {}, {}}, {}
     local api = {
-      glpfs = noop, grxm = noop, gtt = noop,
+      glpfs = noop, gtt = noop,
       glp = function(cell, layer, level) lit[layer][cell] = level end,
       math = math, next = next, ipairs = ipairs,
       glag = function(_, cell) return cell end,
@@ -91,7 +91,7 @@ test('partial slot settings drive MIDI and all three palettes without changing f
     assert(#midi == 0)
     pad:touch_cb(0, 4, 20, 30)
     pad:touch_cb(1, 4, 29, 30)
-    assert(table.concat(midi, ',') == '1/0:20,1/17:97,2/18:29,16/19:97')
+    assert(table.concat(midi, ',') == '1/0:8,1/17:109,2/18:17,16/19:109')
     assert(colors[1] == 0xaa00cc)
     pad:touch_cb(1, 1, 28, 30)
     assert(colors[1] == 0x123456)
