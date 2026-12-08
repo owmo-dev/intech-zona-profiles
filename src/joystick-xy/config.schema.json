@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Joystick XY settings (omitted fields inherit factory defaults)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "right": {
+      "$ref": "#/definitions/axis"
+    },
+    "up": {
+      "$ref": "#/definitions/axis"
+    },
+    "left": {
+      "$ref": "#/definitions/axis"
+    },
+    "down": {
+      "$ref": "#/definitions/axis"
+    },
+    "proximityRadius": {
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 64,
+      "default": 24
+    }
+  },
+  "definitions": {
+    "axis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "cc": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127
+        }
+      }
+    }
+  }
+}

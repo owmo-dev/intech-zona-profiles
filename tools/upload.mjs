@@ -10,7 +10,7 @@ async function main() {
   });
   if (values.slots ? positionals.length || values.slot !== undefined || values.config !== undefined :
     positionals.length !== 1 || !/^[1-4]$/.test(values.slot ?? '')) {
-    throw new Error('Use npm run upload -- dual-xy --slot <1-4> [--config <path>], or npm run slots. Optional: --port <path>.');
+    throw new Error('Use npm run upload -- <profile> --slot <1-4> [--config <path>], or npm run slots. Optional: --port <path>.');
   }
   const profile = values.slots ? null : await buildProfile(positionals[0], values.config);
   const path = await findPort(values.port);

@@ -123,6 +123,10 @@ export class Device extends EventEmitter {
       return this.exchange('CONFIG', 'FETCH', { ...key, ACTIONLENGTH: 0 }, this.peer,
         (instr, p) => instr === 'REPORT' && p.PAGENUMBER === page && p.ELEMENTNUMBER === key.ELEMENTNUMBER && p.EVENTTYPE === key.EVENTTYPE);
     };
+    const verify = async (row, label) => {
+      const result = await readWhenReady(() => fetch(row));
+      if (result.ACTIONSTRING !== row.config) throw new Error(label + ' event differs: ' + row.key.ELEMENTNUMBER + '/' + row.key.EVENTTYPE);
+    };
     const ack = (instr, p, id) => instr === 'ACKNOWLEDGE' && p.LASTHEADER === id;
     this.target();
     await this.heartbeat();
@@ -135,12 +139,11 @@ export class Device extends EventEmitter {
         this.assertPage(page);
         await this.exchange('CONFIG', 'EXECUTE', { ...key, ACTIONLENGTH: config.length, ACTIONSTRING: config }, this.peer, ack);
       }
+      // Firmware can ACK a CONFIG whose Lua did not compile. Don't persist that page.
+      for (const row of rows) await verify(row, 'Loaded');
       this.assertPage(page);
       await this.exchange('PAGESTORE', 'EXECUTE', {}, broadcast, ack, 5000);
-      for (const row of rows) {
-        const result = await readWhenReady(() => fetch(row));
-        if (result.ACTIONSTRING !== row.config) throw new Error('Stored event differs: ' + row.key.ELEMENTNUMBER + '/' + row.key.EVENTTYPE);
-      }
+      for (const row of rows) await verify(row, 'Stored');
     } finally {
       // CONFIG writes disable the side button until the host releases it.
       if (!this.failure) await this.heartbeat();

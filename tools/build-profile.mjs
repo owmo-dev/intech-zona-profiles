@@ -30,7 +30,7 @@ const voiceFields = new Map(Object.entries({
   pixels: 'p', ink: 'i', color: 'c', send: 's', draw: 'd', rawX: 'u', rawY: 'v',
   distance: 'k', x: 'x', y: 'y', radius: 'r', start: 't'
 }));
-const allowed = aliases('global', ['led_address_get', 'led_animation_phase_rate_type', 'led_color', 'led_value', 'midi_send', 'timer_start', 'micros', 'page_load', 'page_next']);
+const allowed = aliases('global', ['led_address_get', 'led_animation_phase_rate_type', 'led_color', 'led_color_min', 'led_color_mid', 'led_color_max', 'led_value', 'midi_send', 'timer_start', 'micros', 'page_load', 'page_next']);
 for (const name of ['self', 'next', 'ipairs', 'math', ...privateGlobals.keys()]) allowed.add(name);
 const methods = aliases('touch', ['touch_x_min', 'touch_y_min', 'touch_x_max', 'touch_y_max']);
 
@@ -57,7 +57,7 @@ function inspectEvent(script, compactVoiceFields = false) {
           return;
         }
         if (node.base.name === 'math' && node.indexer === '.' && ['abs', 'floor', 'min', 'max'].includes(field)) return;
-        const ok = node.indexer === ':' ? methods.has(field) || ['tim', 'map'].includes(field) : field === 'touch_cb';
+        const ok = node.indexer === ':' ? methods.has(field) || ['tim', 'map'].includes(field) : ['touch_cb', 'joystickControl'].includes(field);
         if (node.base.name !== 'self' || !ok) throw new Error('Unsupported device member: ' + field);
       }
     }
@@ -72,12 +72,16 @@ export function validateTouchSetup(script) {
   inspectEvent(script);
 }
 
-export function packEvent(source, { compactVoiceFields = false } = {}) {
+function withoutComments(source) {
   const { comments } = luaparse.parse(source, { luaVersion: '5.3', ranges: true });
   for (const { range: [start, end] } of comments.reverse()) {
     source = source.slice(0, start) + ' ' + source.slice(end);
   }
-  let script = GridScript.compressScript('--[[@cb]]\n' + source);
+  return source;
+}
+
+export function packEvent(source, { compactVoiceFields = false } = {}) {
+  let script = GridScript.compressScript('--[[@cb]]\n' + withoutComments(source));
   const { identifiers, fields } = inspectEvent(script, compactVoiceFields);
   const used = new Set(identifiers.map(id => id.name));
   const available = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(name => !used.has(name));
@@ -111,14 +115,8 @@ function overlay(defaults, overrides) {
   return settings;
 }
 
-export async function buildProfile(profileName, configPath) {
-  if (profileName !== 'dual-xy') throw new Error('Unknown profile: ' + profileName);
-  const dir = 'src/' + profileName + '/';
-  const [meta, defaults, schema, systemSource, touchSource, systemTimer, touchTimer, utility] = await Promise.all([
-    json(dir + 'profile.json'), json(dir + 'defaults.json'), json(dir + 'config.schema.json'),
-    read(dir + 'system-setup.lua'), read(dir + 'touch-setup.lua'),
-    read(dir + 'system-timer.lua'), read(dir + 'touch-timer.lua'), read(dir + 'system-utility.lua')
-  ]);
+async function readSettings(dir, configPath) {
+  const [defaults, schema] = await Promise.all([json(dir + 'defaults.json'), json(dir + 'config.schema.json')]);
   const ajv = new Ajv({ ownProperties: true });
   const validate = ajv.compile(schema);
   function check(value, label) {
@@ -138,6 +136,13 @@ export async function buildProfile(profileName, configPath) {
     settings = overlay(defaults, overrides);
   }
 
+  return settings;
+}
+
+async function dualXY(dir, settings) {
+  const [systemSource, touchSource, systemTimer, touchTimer, utility] = await Promise.all(
+    ['system-setup', 'touch-setup', 'system-timer', 'touch-timer', 'system-utility'].map(name => read(dir + name + '.lua'))
+  );
   // Compile validated settings into literals; no config object is uploaded.
   const gridSide = 9;
   const lastAxis = gridSide - 1;
@@ -170,13 +175,49 @@ export async function buildProfile(profileName, configPath) {
   }
   const tokens = new RegExp('\\b(' + Object.keys(literals).join('|') + ')\\b', 'g');
   const compile = source => source.replace(tokens, token => literals[token]);
-  await initLuaFormatter();
   const scripts = new Map([['255/0', systemSource], ['0/0', touchSource], ['255/6', systemTimer],
     ['0/6', touchTimer], ['255/4', utility]]);
   for (const [key, source] of scripts) {
     scripts.set(key, packEvent(compile(source), { compactVoiceFields: true }));
   }
 
+  return { scripts };
+}
+
+async function joystickXY(dir, settings) {
+  const [display, direction, control, install] = await Promise.all(
+    ['display', 'direction', 'control', 'install'].map(name => read(dir + name + '.lua'))
+  );
+  const constants = { PICKUP_SQUARED: Math.floor((settings.proximityRadius * 1023 / 127) ** 2) };
+  for (const direction of ['right', 'up', 'left', 'down']) {
+    const { channel, cc } = settings[direction];
+    constants[direction.toUpperCase() + '_CH'] = channel - 1;
+    constants[direction.toUpperCase() + '_CC'] = cc;
+  }
+  const mapped = control.replace(/\b[A-Z][A-Z_]+\b/g, key => constants[key] ?? key);
+  const helpers = `local display = (function() ${display} end)()
+local direction = (function() ${direction} end)()`;
+  const setup = `${helpers}
+    self:touch_x_min(0) self:touch_y_min(0) self:touch_x_max(1023) self:touch_y_max(1023)
+    self:tim()
+    self.touch_cb = self.joystickControl(0, 0, 9, display(0, 0, 9), direction)`;
+  // Timer installs the factory on this element; no timer is scheduled.
+  const timer = `self.joystickControl = (function() ${mapped} end)()`;
+  const scripts = new Map([['0/6', packEvent(timer)], ['0/0', packEvent(setup)]]);
+  const library = GridScript.compressScript(withoutComments(
+    `${helpers}
+local control = (function() ${mapped} end)()
+${install}`
+  )) + '\n';
+  return { scripts, library };
+}
+
+export async function buildArtifacts(profileName, configPath) {
+  if (!['dual-xy', 'joystick-xy'].includes(profileName)) throw new Error('Unknown profile: ' + profileName);
+  const dir = 'src/' + profileName + '/';
+  const [meta, settings] = await Promise.all([json(dir + 'profile.json'), readSettings(dir, configPath)]);
+  await initLuaFormatter();
+  const { scripts, library } = await (profileName === 'dual-xy' ? dualXY : joystickXY)(dir, settings);
   const configs = [];
   grid.get_module_element_list('ZONA').forEach((type, controlElementNumber) => {
     if (!type) return;
@@ -185,31 +226,49 @@ export async function buildProfile(profileName, configPath) {
       if (/[^ -~]/.test(config) || config.length >= grid.getProperty('CONFIG_LENGTH')) {
         throw new Error('Invalid event payload (' + config.length + ' bytes) for element ' + controlElementNumber + ', event ' + value);
       }
+      // Firmware appends EFN restoration inside the event function, even after user code.
+      luaparse.parse('return function(self) local _efn = EFN; ' + config + ' EFN = _efn end', { luaVersion: '5.3' });
       return { event: value, config };
     });
     configs.push({ controlElementNumber, events });
   });
-  return {
+  const profile = {
     ...meta, type: 'ZONA', version: { major: '1', minor: '7', patch: '3' },
     configType: 'profile', configs, files: [], virtualPath: ''
   };
+  if (!library) return { profile };
+  const preset = {
+    ...profile, id: '3bd9a26c-4013-4e0a-9826-ae3111d7d1f9', type: 'touch', configType: 'preset',
+    configs: configs.find(row => row.controlElementNumber === 0)
+  };
+  return { profile, preset, library };
+}
+
+export async function buildProfile(profileName, configPath) {
+  return (await buildArtifacts(profileName, configPath)).profile;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { config: { type: 'string' } } });
-  if (positionals.length > 1) throw new Error('Use npm run build -- [dual-xy] [--config <path>]');
+  if (positionals.length > 1) throw new Error('Use npm run build -- [profile] [--config <path>]');
   const profileName = positionals[0] ?? 'dual-xy';
-  const profile = await buildProfile(profileName, values.config);
+  const { profile, preset, library } = await buildArtifacts(profileName, values.config);
   const custom = values.config !== undefined;
-  const path = (custom ? 'build/' : 'profiles/') + profileName + '.json';
-  if (custom) {
-    if (pathToFileURL(values.config).href === new URL(path, root).href) {
-      throw new Error('The config path must differ from the build output');
-    }
-    await mkdir(new URL('build/', root), { recursive: true });
+  const outputs = [[(custom ? 'build/' : 'profiles/') + profileName + '.json', JSON.stringify(profile, null, 2) + '\n']];
+  if (preset) {
+    const folder = custom ? 'build/' : 'presets/';
+    outputs.push([folder + profileName + '.preset.json', JSON.stringify(preset, null, 2) + '\n'],
+      [folder + 'joystick_xy.lua', library]);
   }
-  await writeFile(new URL(path, root), JSON.stringify(profile, null, 2) + '\n');
-  console.log(path);
+  if (custom && outputs.some(([path]) => pathToFileURL(values.config).href === new URL(path, root).href)) {
+    throw new Error('The config path must differ from the build output');
+  }
+  for (const [path, content] of outputs) {
+    const file = new URL(path, root);
+    await mkdir(new URL('.', file), { recursive: true });
+    await writeFile(file, content);
+    console.log(path);
+  }
   const elements = grid.get_module_element_list(profile.type);
   const max = grid.getProperty('CONFIG_LENGTH') - 1;
   for (const { controlElementNumber, events } of profile.configs) {

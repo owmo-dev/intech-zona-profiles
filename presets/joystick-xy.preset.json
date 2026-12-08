@@ -1,0 +1,29 @@
+{
+  "id": "3bd9a26c-4013-4e0a-9826-ae3111d7d1f9",
+  "name": "Joystick XY",
+  "description": "A centre-zero MIDI joystick with independent CCs for right, up, left and down. Release to hold its position.",
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "modifiedAt": "2026-12-08T00:00:00.000Z",
+  "type": "touch",
+  "version": {
+    "major": "1",
+    "minor": "7",
+    "patch": "3"
+  },
+  "configType": "preset",
+  "configs": {
+    "controlElementNumber": 0,
+    "events": [
+      {
+        "event": 0,
+        "config": "--[[@cb]]local b=(function()return function(B,z,D)local E=D//2 local function C(A,w,G,F)if A==G and w==F then return 0 end if math.abs(A-G)<=1 and math.abs(w-F)<=1 then return 255 end return(A==E or w==E)and 38 or 0 end local t,s return function(x,y)if x==t and y==s then return end for w=0,D-1 do for A=0,D-1 do local u=C(A,w,x,y)if not t or u~=C(A,w,t,s)then local v=glag(0,B+A+9*(z+w))if not t then gln(v,1,0,0,0)gld(v,1,66,94,128)glx(v,1,255,255,255)glpfs(v,1,0,0,0)end glp(v,1,u)end end end t,s=x,y end end end)()local a=(function()return function(n,m,k,j)local function l(r,q)local p=0 return function(o,c)if c or o~=p then gms(r,176,q,o)end p=o end end local g=l(n,m)local h=l(k,j)return function(i,d,c)local f,e=g,h if i then f,e=h,g end f(0,c)e(d,c)end end end)()self:txmi(0)self:tymi(0)self:txma(1023)self:tyma(1023)self:tim()self.touch_cb=self.joystickControl(0,0,9,b(0,0,9),a)"
+      },
+      {
+        "event": 6,
+        "config": "--[[@cb]]self.joystickControl=(function()return function(z,v,t,e,u)local function w(C)local F=(C*1024+8)//9 local G=((C+t)*1024+8)//9-1 local D=(F+G)/2 return function(H,I)if I then if H<F or H>G then return 1024 ^ 2 end return(H-D)^ 2 end D=math.max(F,math.min(G,H))local E=G-F local A=((D-F)*508+E)//(2*E)-127 local n=math.abs(A)local B=math.floor((n*n/(127-n*(127-n)/63.5)+0.5)*math.min(1,n*n/1024))return(D*9)//1024-C,B,A>0 end end local r,q=w(z),w(v)local o=u(0,16,0,18)local k=u(0,19,0,17)local a,g e(t//2,t//2)return function(_,s,b,x,y)local p=not a and(b==4 or b==9)if p then if r(x,true)+q(y,true)>37373 then return end a=s end if s~=a then return end if p or b==1 then local d,l,m=r(x)local c,i,j=q(y)local f=l==0 and i==0 local h=p or(f and not g)o(m,l,h)k(j,i,h)g=f e(d,c)end if b==3 or b>=5 then a=nil end end end end)()"
+      }
+    ]
+  },
+  "files": [],
+  "virtualPath": ""
+}

@@ -36,7 +36,7 @@ class TestPort extends EventEmitter {
       if (instr === 'EXECUTE') {
         if (this.refuse === key) reply('NACKNOWLEDGE', { LASTHEADER: request.brc_parameters.ID });
         else {
-          this.ram.set(key, p.ACTIONSTRING);
+          if (key !== this.ignoreWrite) this.ram.set(key, p.ACTIONSTRING);
           ack();
         }
       } else {
@@ -96,4 +96,11 @@ test('a store acknowledgement alone is not success', async () => {
   const { device, port } = connected();
   port.badReadback = true;
   await assert.rejects(device.install(profile, 4, 4), /Stored event differs/);
+});
+
+test('an acknowledged but unregistered Lua event is not stored to flash', async () => {
+  const { device, port } = connected();
+  port.ignoreWrite = '0/6';
+  await assert.rejects(device.install(profile, 4, 4), /Loaded event differs: 0\/6/);
+  assert.equal(port.flash[3], 'old 4');
 });

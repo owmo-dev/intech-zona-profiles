@@ -4,6 +4,8 @@ A collection of custom profiles for the Intech Studio ZONA.
 
 **[Dual XY](src/dual-xy/README.md)** — Move two pairs of MIDI CCs independently, link them to one finger, or latch them in place.
 
+**[Joystick XY](src/joystick-xy/README.md)** — Move a joystick with a separate MIDI CC for each direction. Lift to hold its position.
+
 ## Install
 
 Install [Node.js](https://nodejs.org/en/download) 22 or later if needed, then run `npm ci` once from the repository root.
@@ -13,6 +15,8 @@ Connect the ZONA via USB and close Grid Editor and HANGAR. To install Dual XY wi
 ```sh
 npm run upload -- dual-xy --slot 3
 ```
+
+For Joystick XY, use `joystick-xy` instead of `dual-xy`.
 
 ## Configurations
 
