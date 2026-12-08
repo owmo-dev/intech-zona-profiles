@@ -1,0 +1,24 @@
+{
+  "name": "intech-zona-presets",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node tools/build-profile.mjs",
+    "upload": "node tools/upload.mjs",
+    "test": "node --test",
+    "slots": "node tools/upload.mjs --slots"
+  },
+  "dependencies": {
+    "@intechstudio/grid-protocol": "1.20261118.1405",
+    "ajv": "8.17.1",
+    "luaparse": "0.3.1",
+    "serialport": "13.0.0",
+    "tslib": "2.8.1"
+  },
+  "devDependencies": {
+    "fengari": "0.1.4"
+  }
+}

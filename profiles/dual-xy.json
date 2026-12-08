@@ -1,0 +1,48 @@
+{
+  "id": "922def55-d728-452a-83f4-705e7bb8b487",
+  "name": "Dual XY",
+  "description": "Dual X/Y stars with press ripples in Momentary. In Hold, touch near either frozen star to move it independently.",
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "modifiedAt": "2026-12-08T01:25:15.283Z",
+  "type": "ZONA",
+  "version": {
+    "major": "1",
+    "minor": "7",
+    "patch": "3"
+  },
+  "configType": "profile",
+  "configs": [
+    {
+      "controlElementNumber": 0,
+      "events": [
+        {
+          "event": 0,
+          "config": "--[[@cb]]self:txmi(0)self:tymi(0)self:txma(127)self:tyma(127)local id_a,id_b,switch,blocked local held={}local function lift(v)if XYLatch then return end v.send(0,0)v.x,v.radius=nil,nil XYPaint(v)end self.touch_cb=function(_,id,event,x,y)local down=(event==4 or event==9)and not held[id]if down then held[id]=true if not blocked then if not id_a and(id_b or not XYLatch or XYClosestIsA(x,y))then id_a=id elseif not id_b then id_b=id elseif not switch then switch=id XYMode(not XYLatch)end end end if down or event==1 then if id==id_a then XYMove(XYA,x,y,down)elseif id==id_b then XYMove(XYB,x,y,down)end end if event==3 or event>=5 then held[id]=nil if id==id_a then lift(XYA)if not XYLatch and id_b then lift(XYB)id_b=nil end id_a=nil blocked=not XYLatch elseif id==id_b then lift(XYB)id_b=nil elseif id==switch then switch=nil end if not next(held)then blocked=false end end end"
+        },
+        {
+          "event": 6,
+          "config": "--[[@cb]]if XYA and XYB and XYTicking then local function decay(level)local next_level=level<0 and -level//3 or level*55//100 return next_level>=8 and next_level or 0 end XYPhase=(XYPhase+1)%3 local fade=XYPhase==0 local more=not fade if fade and XYWhite>0 then XYWhite=decay(XYWhite)for cell=0,80 do local level=XYWhite if XYLatch and(cell<9 or cell>=72 or cell%9==0 or cell%9==8)then level=math.max(level,40)end glp(glag(0,cell),0,level)end more=XYWhite>0 end for _,v in ipairs({XYA,XYB})do if v.radius then local edge=math.max(v.ox,8-v.ox)+math.max(v.oy,8-v.oy)v.radius=v.radius<edge and v.radius+1 or nil XYPaint(v)more=more or v.radius end for cell=0,80 do local level=v.pixels[cell]if v.ink[cell]==0 and(level<0 or fade and level>0)then level=decay(level)v.pixels[cell]=level glp(glag(0,cell),v.layer,level)more=more or level>0 end end end XYTicking=more if more then gtt(0,10)end end"
+        }
+      ]
+    },
+    {
+      "controlElementNumber": 255,
+      "events": [
+        {
+          "event": 0,
+          "config": "--[[@cb]]self:tim()XYLatch,XYTicking,XYWhite=false,false,0 local function voice(layer,red,green,blue,x_channel,x_cc,y_channel,y_cc)local v={layer=layer,pixels={},ink={},last_x=0,last_y=0}for cell=0,80 do local led=glag(0,cell)gls(led,layer,0)glf(led,layer,0)glc(led,layer,red,green,blue,1)glp(led,layer,0)if layer==1 then glp(led,0,0)end v.pixels[cell]=0 end v.send=function(x,y,first)if first or x~=v.last_x then gms(x_channel,176,x_cc,x)end if first or y~=v.last_y then gms(y_channel,176,y_cc,y)end v.last_x,v.last_y=x,y end return v end XYA=voice(1,0,160,220,0,16,0,17)XYB=voice(2,220,100,0,1,18,1,19)function XYMode(on)XYLatch=on XYWhite=255 for cell=0,80 do local led=glag(0,cell)glc(led,0,255,255,255,1)glpfs(led,0,255,0,0)end for _,v in ipairs({XYA,XYB})do v.radius=nil XYPaint(v)end end function XYWake()if not XYTicking then XYTicking,XYPhase=true,0 gtt(0,10)end end"
+        },
+        {
+          "event": 4,
+          "config": "--[[@cb]]gpl(gpn())"
+        },
+        {
+          "event": 6,
+          "config": "--[[@cb]]local abs=math.abs function XYPaint(v)for cell=0,80 do local x,y=cell%9,cell//9 local level=0 if v.x then local dist=abs(x-v.x)+abs(y-v.y)if dist<=1 then level=255-40*dist elseif v.radius and abs(x-v.ox)+abs(y-v.oy)==v.radius then local crest=204-(v.radius-2)*164//14 level=-crest end end v.ink[cell]=level if level~=0 and level~=v.pixels[cell]then v.pixels[cell]=level glp(glag(0,cell),v.layer,abs(level))end end XYWake()end local function nearest(value)local eighths=(value*64+63)//127 return(eighths+4)//8 end function XYClosestIsA(x,y)local function distance(v)local dx,dy=x-v.last_x,127-y-v.last_y return dx*dx+dy*dy end return distance(XYA)<=distance(XYB)end function XYMove(v,x,y,first)v.send(x,127-y,first)x,y=nearest(x),nearest(y)if not first and x==v.x and y==v.y then return end v.x,v.y=x,y if first and not XYLatch then v.ox,v.oy,v.radius=x,y,2 XYTicking=false end XYPaint(v)end"
+        }
+      ]
+    }
+  ],
+  "files": [],
+  "virtualPath": ""
+}

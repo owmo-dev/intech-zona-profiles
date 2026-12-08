@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["x", "y", "secondX", "secondY"],
+  "properties": {
+    "trailDecayPercent": { "type": "integer", "minimum": 1, "maximum": 100, "default": 45 },
+    "trailCutoff": { "type": "integer", "minimum": 1, "maximum": 255, "default": 8 },
+    "x": { "$ref": "#/definitions/axis" },
+    "y": { "$ref": "#/definitions/axis" },
+    "secondX": { "$ref": "#/definitions/axis" },
+    "secondY": { "$ref": "#/definitions/axis" }
+  },
+  "definitions": {
+    "axis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel", "cc"],
+      "properties": {
+        "channel": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "cc": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    }
+  }
+}
