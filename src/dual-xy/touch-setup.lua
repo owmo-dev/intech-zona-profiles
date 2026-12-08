@@ -3,7 +3,8 @@ self:touch_y_min(0)
 self:touch_x_max(127)
 self:touch_y_max(127)
 
-XYPhase = nil
+-- Request helper installation, not an animation tick. System setup may already have armed the timer.
+XYMode = false
 self:tim()
 
 local id_a, id_b, switch, blocked
@@ -11,7 +12,7 @@ local held, missed, emptyPresses = {}, {}, 0
 
 function XYStars(divisor, onset, reset)
   XYDivisor, XYPeak = divisor, onset
-  for _, v in ipairs({XYA, XYB}) do
+  for _, v in ipairs(XYLayers) do
     if v.x then XYPaint(v, reset) end
   end
 end
@@ -27,7 +28,7 @@ self.touch_cb = function(_, id, event, x, y)
       emptyPresses = gesture_tap and emptyPresses + 1 or 0
       if v == XYA then id_a = id
       elseif v == XYB then id_b = id
-      elseif not (id_a and id_b) then
+      elseif not (id_a and (XYLinked or id_b)) then
         held[id], missed[id] = nil, true
       elseif not switch then
         switch, emptyPresses = id, 0

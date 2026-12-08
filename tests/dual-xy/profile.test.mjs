@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import fengari from 'fengari';
 import { initLuaFormatter } from '@intechstudio/grid-protocol';
@@ -31,7 +33,7 @@ test('packing preserves table keys, strings and locals that shadow a packed glob
   assert.equal(lua.lua_tointeger(state, -1), 11);
 });
 
-test('packed Lua drives the expected MIDI and LEDs', async () => {
+function runLua(profile, fixture) {
   const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
   const state = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(state);
@@ -40,12 +42,80 @@ test('packed Lua drives the expected MIDI and LEDs', async () => {
     lua.lua_pushstring(state, to_luastring(config));
     lua.lua_setglobal(state, to_luastring(binding));
   }
-  const defaults = JSON.parse(await readFile(new URL('../../presets/dual-xy/defaults.json', import.meta.url), 'utf8'));
-  for (const [name, value] of Object.entries({ decay_percent: defaults.trailDecayPercent, cutoff: defaults.trailCutoff })) {
-    lua.lua_pushinteger(state, value);
-    lua.lua_setglobal(state, to_luastring(name));
-  }
-  const fixture = await readFile(new URL('gesture.lua', import.meta.url), 'utf8');
   const status = lauxlib.luaL_dostring(state, to_luastring(fixture));
   if (status !== lua.LUA_OK) assert.fail(to_jsstring(lua.lua_tostring(state, -1)));
+}
+
+test('packed Lua drives the expected MIDI and LEDs', async () => {
+  runLua(profile, await readFile(new URL('gesture.lua', import.meta.url), 'utf8'));
+});
+
+async function configFile(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'dual-xy-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return join(dir, 'override.json');
+}
+
+test('partial slot settings drive MIDI and all three palettes without changing factory settings', async t => {
+  const path = await configFile(t);
+  await writeFile(path, JSON.stringify({
+    a: { color: '#aa00cc', x: { cc: 0 } },
+    b: { color: '#00BB55', y: { channel: 16 } },
+    l: { color: '#123456' }, proximityRadius: 8
+  }));
+  runLua(await buildProfile('dual-xy', path), `
+    local function noop() end
+    local colors, lit, midi = {}, {[0] = {}, {}, {}}, {}
+    local api = {
+      glpfs = noop, grxm = noop, gtt = noop,
+      glp = function(cell, layer, level) lit[layer][cell] = level end,
+      math = math, next = next, ipairs = ipairs,
+      glag = function(_, cell) return cell end,
+      glc = function(_, layer, r, g, b) colors[layer] = r * 65536 + g * 256 + b end,
+      gmicros = function() return 0 end,
+      gms = function(ch, cmd, cc, value)
+        assert(cmd == 176)
+        midi[#midi + 1] = string.format('%d/%d:%d', ch + 1, cc, value)
+      end
+    }
+    local function event(code) return assert(load(code, nil, 't', api)) end
+    api.self = {map = event(system_utility), tim = event(system_timer)}
+    event(system_setup)()
+    assert(colors[1] == 0xaa00cc and colors[2] == 0x00bb55)
+    local pad = {tim = event(touch_timer), txmi = noop, txma = noop, tymi = noop, tyma = noop}
+    api.self = pad
+    event(setup)()
+    -- Sample each opening ring two LEDs in from its corner along the top or bottom row.
+    for _, cell in ipairs({6, 74}) do assert(lit[1][cell] == 80 and not lit[2][cell]) end
+    for _, cell in ipairs({2, 78}) do assert(lit[2][cell] == 80 and not lit[1][cell]) end
+    assert(#midi == 0)
+    pad:touch_cb(0, 4, 20, 30)
+    pad:touch_cb(1, 4, 29, 30)
+    assert(table.concat(midi, ',') == '1/0:20,1/17:97,2/18:29,16/19:97')
+    assert(colors[1] == 0xaa00cc)
+    pad:touch_cb(1, 1, 28, 30)
+    assert(colors[1] == 0x123456)
+    pad:touch_cb(0, 5, 20, 30)
+    pad:touch_cb(1, 5, 28, 30)
+    pad:touch_cb(0, 4, 50, 50)
+    assert(colors[1] == 0xaa00cc)
+  `);
+  assert.deepEqual(await buildProfile('dual-xy'), profile);
+});
+
+test('largest slot settings fit; malformed and unknown settings fail before upload', async t => {
+  const path = await configFile(t);
+  const axis = { channel: 16, cc: 127 };
+  const control = { color: '#ABCDEF', x: axis, y: axis };
+  await writeFile(path, JSON.stringify({ a: control, b: control, l: { color: '#FEDCBA' }, proximityRadius: 64 }));
+  const largest = await buildProfile('dual-xy', path);
+  for (const row of largest.configs) for (const event of row.events) assert.ok(event.config.length <= 908);
+  for (const bad of [null, [], { a: { color: 'red' } }, { b: { x: { channel: 0 } } },
+    { a: { y: { cc: 128 } } }, { l: { x: {} } }, { proximityRadius: 7 }, { proximityRadius: 65 },
+    { proximityRadius: 9.5 }, { trailDecayPercent: 30 }]) {
+    await writeFile(path, JSON.stringify(bad));
+    await assert.rejects(buildProfile('dual-xy', path), /override.json/);
+  }
+  await writeFile(path, '{');
+  await assert.rejects(buildProfile('dual-xy', path), /override.json/);
 });

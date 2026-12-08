@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Dual XY settings (omitted fields inherit factory defaults)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "a": { "$ref": "#/definitions/control" },
+    "b": { "$ref": "#/definitions/control" },
+    "l": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "color": { "$ref": "#/definitions/color" } }
+    },
+    "proximityRadius": { "type": "integer", "minimum": 8, "maximum": 64, "default": 24 }
+  },
+  "definitions": {
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": { "$ref": "#/definitions/color" },
+        "x": { "$ref": "#/definitions/axis" },
+        "y": { "$ref": "#/definitions/axis" }
+      }
+    },
+    "color": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+    "axis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channel": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "cc": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    }
+  }
+}

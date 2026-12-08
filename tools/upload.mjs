@@ -6,13 +6,13 @@ import { buildProfile } from './build-profile.mjs';
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { slot: { type: 'string' }, port: { type: 'string' }, slots: { type: 'boolean' } }
+    options: { config: { type: 'string' }, slot: { type: 'string' }, port: { type: 'string' }, slots: { type: 'boolean' } }
   });
-  if (values.slots ? positionals.length || values.slot !== undefined :
+  if (values.slots ? positionals.length || values.slot !== undefined || values.config !== undefined :
     positionals.length !== 1 || !/^[1-4]$/.test(values.slot ?? '')) {
-    throw new Error('Use npm run upload -- dual-xy --slot <1-4>, or npm run slots. Optional: --port <path>.');
+    throw new Error('Use npm run upload -- dual-xy --slot <1-4> [--config <path>], or npm run slots. Optional: --port <path>.');
   }
-  const profile = values.slots ? null : await buildProfile(positionals[0]);
+  const profile = values.slots ? null : await buildProfile(positionals[0], values.config);
   const path = await findPort(values.port);
   const port = new SerialPort({ path, baudRate: 2_000_000, autoOpen: false });
   const device = new Device(port);

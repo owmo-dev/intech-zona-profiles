@@ -1,0 +1,14 @@
+{
+  "a": {
+    "color": "#00A0DC",
+    "x": { "channel": 1, "cc": 16 },
+    "y": { "channel": 1, "cc": 17 }
+  },
+  "b": {
+    "color": "#DC6400",
+    "x": { "channel": 2, "cc": 18 },
+    "y": { "channel": 2, "cc": 19 }
+  },
+  "l": { "color": "#FF28DC" },
+  "proximityRadius": 24
+}

@@ -130,7 +130,40 @@ local function expect(messages, cyan, amber)
 end
 
 local home = at(0, 127)
-expect('', nil, nil)
+local function checkStartup()
+  for _, sample in ipairs({{2, 80}, {3, 76}}) do
+    local radius, brightness = sample[1], sample[2]
+    if radius == 3 then advance(20) end
+    for layer = 1, 2 do
+      local topX = layer == 1 and 8 or 0
+      for y = 0, 8 do
+        for x = 0, 8 do
+          local top = math.abs(x - topX) + y
+          local bottom = math.abs(x - (8 - topX)) + 8 - y
+          if top == radius or bottom == radius then
+            assert(light(layer, x, y) == brightness, 'missing startup ring')
+          elseif top ~= 2 and bottom ~= 2 then
+            assert(light(layer, x, y) == 0, 'startup must not draw a control or fill the pad')
+          end
+        end
+      end
+    end
+    whiteFrame()
+    assert(#midi == 0, 'loading the profile and animating its ripples must not send CCs')
+  end
+  expect('', nil, nil)
+  assert(not pending, 'startup must stop rather than loop')
+end
+checkStartup()
+
+-- Re-enter the page with touch setup first. Both setup orders must fire exactly the same cue.
+api.self = pad
+assert(load(setup, 'touch setup', 't', api))()
+assert(not pending)
+api.self = system
+assert(load(system_setup, 'system setup', 't', api))()
+api.self = pad
+checkStartup()
 pad:touch_cb(2, 4, 127, 64); expect('1/16:127,1/17:63', at(127, 64), nil)
 pad:touch_cb(2, 1, 126, 64); expect('1/16:126', at(126, 64), nil) -- Same cell, distinct CC.
 pad:touch_cb(2, 1, 126, 64); expect('', at(126, 64), nil)
@@ -196,8 +229,8 @@ pad:touch_cb(1, 5, 0, 0);    expect('1/16:0,1/17:0,2/18:0,2/19:0', nil, nil)
 
 -- Compare complete frames, including the dim arms and pixels left by the ripple.
 local function faded(level)
-  level = math.floor(level * (100 - decay_percent) / 100)
-  return level >= cutoff and level or 0
+  level = level * 70 // 100
+  return level >= 8 and level or 0
 end
 local function snapshot(layer)
   local values = {}
@@ -206,24 +239,47 @@ local function snapshot(layer)
 end
 
 pad:touch_cb(0, 5, 0, 0)
+-- Tap three corners on the same voice while the waves are still in flight.
+for layer = 1, 2 do
+  if layer == 2 then pad:touch_cb(0, 4, 64, 64) end -- Keep A held while tapping B.
+  pad:touch_cb(1, 9, 0, 0)
+  advance(60)
+  pad:touch_cb(1, 9, 127, 0)
+  advance(30)
+  assert(light(layer, 0, 7) == 59, 'first wave stopped when the second was launched')
+  assert(light(layer, 6, 1) == 76, 'crossing fronts must show the brighter ring, not add')
+  pad:touch_cb(1, 9, 127, 127)
+  assert(light(layer, 0, 7) == 59, 'eviction must not erase light already emitted')
+  advance(15)
+  assert(light(layer, 0, 7) == faded(59), 'the retired front must decay normally')
+  advance(15)
+  assert(light(layer, 0, 8) == 0, 'the oldest front must not advance after eviction')
+  assert(light(layer, 3, 0) == 68 and light(layer, 5, 8) == 76, 'both newer waves must advance')
+  if layer == 2 then
+    assert(light(1, 0, 0) == 55, 'rapid B taps must not displace the A ripple')
+    pad:touch_cb(0, 5, 64, 64)
+  end
+  midi = {}
+  expect('', nil, nil) -- Settles to black without further touches or MIDI.
+end
 pad:touch_cb(1, 4, 64, 64)
-assert(light(1, 5, 5) == 204) -- Radius two, away from the bright axes.
+assert(light(1, 5, 5) == 80) -- Radius two, away from the bright axes.
 advance()
-assert(light(1, 5, 5) == 204 and light(1, 6, 5) == 0)
+assert(light(1, 5, 5) == 80 and light(1, 6, 5) == 0)
 advance()
-assert(light(1, 6, 5) == 193)
-assert(light(1, 5, 5) == 204, 'a vacated ripple pixel holds until the next fade tick')
+assert(light(1, 6, 5) == 76)
+assert(light(1, 5, 5) == 80, 'a vacated ripple pixel holds until the next fade tick')
 assert(light(1, 4, 4) == 255 and light(1, 5, 4) == 215, 'the star must retain its brightness')
 pad:touch_cb(1, 1, 127, 64)
-assert(light(1, 6, 5) == 193, 'the ripple stays at the press location')
+assert(light(1, 6, 5) == 76, 'the ripple stays at the press location')
 pending = false -- A new press must recover a dropped one-shot.
 pad:touch_cb(0, 4, 0, 0)
 advance()
-assert(light(1, 2, 3) == 193 and light(2, 1, 1) == 204)
-assert(light(1, 5, 5) == faded(204), 'a second press must not postpone the first layer’s fade tick')
+assert(light(1, 2, 3) == 76 and light(2, 1, 1) == 80)
+assert(light(1, 5, 5) == faded(80), 'a second press must not postpone the first layer’s fade tick')
 pad:touch_cb(0, 4, 0, 0)
 advance()
-assert(light(2, 2, 1) == 193, 'duplicate down restarted the ripple')
+assert(light(2, 2, 1) == 76, 'duplicate down restarted the ripple')
 -- At 120 BPM the 14-spacing sweep takes 250 ms (sampled every 10 ms).
 local amberTail = snapshot(2)
 for elapsed = 25, 250, 5 do
@@ -233,7 +289,7 @@ for elapsed = 25, 250, 5 do
   for y = 0, 8 do
     for x = 0, 8 do
       local expected = shape(at(0, 0), x, y)
-      if x + y == radius then expected = math.ceil(40 + (16 - radius) * 164 / 14) end
+      if x + y == radius then expected = math.ceil(20 + (16 - radius) * 60 / 14) end
       local cell = y * 9 + x
       if expected == 0 then
         expected = amberTail[cell]
@@ -314,27 +370,27 @@ pad:touch_cb(1, 5, 0, 0)
 expect('1/16:20,1/17:87,2/18:100,2/19:47', at(20, 40), at(100, 80))
 local heldWrites = whiteWrites
 
-pad:touch_cb(0, 4, 32, 52) -- Twelve units on each axis: just outside the 16-unit circle.
+pad:touch_cb(0, 4, 38, 58) -- Outside the 24-unit circle despite being within 24 on each axis.
 pad:touch_cb(0, 1, 20, 40)
 pad:touch_cb(0, 4, 20, 40) -- Duplicate down cannot turn the miss into a hit.
 expect('', at(20, 40), at(100, 80))
-pad:touch_cb(1, 4, 36, 40); expect('1/16:36,1/17:87', at(36, 40), at(100, 80)) -- Exactly on the boundary.
-pad:touch_cb(2, 4, 36, 40) -- On occupied cyan, not near free amber.
-pad:touch_cb(2, 1, 100, 80); expect('', at(36, 40), at(100, 80))
-pad:touch_cb(3, 4, 100, 80); expect('2/18:100,2/19:47', at(36, 40), at(100, 80))
+pad:touch_cb(1, 4, 44, 40); expect('1/16:44,1/17:87', at(44, 40), at(100, 80)) -- Exactly on the boundary.
+pad:touch_cb(2, 4, 44, 40) -- On occupied cyan, not near free amber.
+pad:touch_cb(2, 1, 100, 80); expect('', at(44, 40), at(100, 80))
+pad:touch_cb(3, 4, 100, 80); expect('2/18:100,2/19:47', at(44, 40), at(100, 80))
 pad:touch_cb(0, 4, 55, 55) -- Even with both controls owned, a miss can't become the toggle.
 assert(whiteWrites == heldWrites)
 pad:touch_cb(1, 5, 0, 0)
-pad:touch_cb(0, 1, 36, 40); expect('', at(36, 40), at(100, 80))
+pad:touch_cb(0, 1, 44, 40); expect('', at(44, 40), at(100, 80))
 pad:touch_cb(0, 5, 0, 0)
-pad:touch_cb(0, 9, 60, 60); expect('', at(36, 40), at(100, 80)) -- A brief missed tap also releases its ID.
-pad:touch_cb(0, 4, 36, 40); expect('1/16:36,1/17:87', at(36, 40), at(100, 80))
+pad:touch_cb(0, 9, 65, 65); expect('', at(44, 40), at(100, 80)) -- A brief missed tap also releases its ID.
+pad:touch_cb(0, 4, 44, 40); expect('1/16:44,1/17:87', at(44, 40), at(100, 80))
 latched = false
-pad:touch_cb(1, 9, 55, 55); expect('', at(36, 40), at(100, 80))
+pad:touch_cb(1, 9, 55, 55); expect('', at(44, 40), at(100, 80))
 assert(whiteWrites > heldWrites)
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(3, 5, 0, 0); expect('1/16:0,1/17:0,2/18:0,2/19:0', nil, nil)
-pad:touch_cb(2, 1, 36, 40) -- Still ignored in Momentary, and must not block a fresh first finger.
+pad:touch_cb(2, 1, 44, 40) -- Still ignored in Momentary, and must not block a fresh first finger.
 pad:touch_cb(1, 4, 10, 10); expect('1/16:10,1/17:117', at(10, 10), nil)
 
 -- Firmware dispatches raw touches before recognized gestures. Use the touch locations
@@ -400,16 +456,16 @@ expect('', cyan, amber)
 doubleTap(20, 30); expect('1/16:20,1/17:97,1/16:20,1/17:97', cyan, amber)
 doubleTap(100, 90); expect('2/18:100,2/19:37,2/18:100,2/19:37', cyan, amber)
 -- A touch on the pickup boundary followed by an empty touch isn't an empty pair.
-pad:touch_cb(3, 9, 36, 30)
-pad:touch_cb(3, 9, 53, 30)
-pad:gesture1_cb(0, 4, 424, 240)
-expect('1/16:36,1/17:97', at(36, 30), amber)
+pad:touch_cb(3, 9, 44, 30)
+pad:touch_cb(3, 9, 69, 30)
+pad:gesture1_cb(0, 4, 552, 240)
+expect('1/16:44,1/17:97', at(44, 30), amber)
 pad:touch_cb(3, 9, 54, 60)
 pad:touch_cb(3, 9, 58, 60)
 pad:gesture1_cb(0, 4, 464, 480)
 latched = false
 whiteFrame(255)
-expectReturn(at(36, 30), amber)
+expectReturn(at(44, 30), amber)
 expect('', nil, nil)
 local function palette(linked)
   for address = 0, 80 do assert(pink[address] == linked, 'wrong primary color') end
@@ -458,20 +514,20 @@ latched = false
 expectReturn(at(127, 0), home)
 expect('', nil, nil)
 
--- Merge uses continuous surface coordinates, not LED cells. Exactly 24 apart is still Dual in Momentary.
+-- Merge uses continuous surface coordinates, not LED cells. 25 apart stays Dual; exactly 24 merges in Momentary.
 local function emitted(messages)
   assert(table.concat(midi, ',') == messages, 'expected ' .. messages .. '; got ' .. table.concat(midi, ','))
   midi = {}
 end
 local function startLinked()
   pad:touch_cb(0, 4, 20, 30); expect('1/16:20,1/17:97', cyan, nil)
-  pad:touch_cb(1, 4, 44, 30); expect('2/18:44,2/19:97', cyan, at(44,30))
+  pad:touch_cb(1, 4, 45, 30); expect('2/18:45,2/19:97', cyan, at(45,30))
   palette(false)
-  pad:touch_cb(1, 1, 43, 30)
-  emitted('2/18:43')
+  pad:touch_cb(1, 1, 44, 30)
+  emitted('2/18:44')
   palette(true)
-  assert(light(1, 3, 2) == 204, 'pink ripple starts at A, not B')
-  advance(); emitted('2/18:31') -- Halfway at 10 ms.
+  assert(light(1, 3, 2) == 80, 'pink ripple starts at A, not B')
+  advance(); emitted('2/18:32') -- Halfway at 10 ms.
   advance(); expect('2/18:20', cyan, nil)
 end
 startLinked()
@@ -481,18 +537,21 @@ pad:touch_cb(0, 5, 0, 0); expect('1/16:0,1/17:0,2/18:0,2/19:0', nil, nil)
 pad:touch_cb(1, 1, 90, 90)
 pad:touch_cb(1, 5, 0, 0); expect('', nil, nil)
 
--- With A and the original B still down, a third touch latches. With B lifted,
--- a replacement second finger is silent; only the third toggles back.
+-- Merging doesn't toggle. Hold pink, lift B, then use just one extra tap in either direction.
 startLinked()
-pad:touch_cb(2, 9, 60, 60)
+pad:touch_cb(1, 5, 0, 0); expect('', cyan, nil)
+pad:touch_cb(1, 4, 90, 90)
 latched = true
 expect('', cyan, nil)
+pad:touch_cb(1, 4, 90, 90) -- Duplicate down cannot toggle back.
+pad:touch_cb(1, 1, 20, 30); expect('', cyan, nil)
 pad:touch_cb(1, 5, 0, 0)
-pad:touch_cb(1, 4, 90, 90); expect('', cyan, nil)
-pad:touch_cb(2, 9, 60, 60)
+pad:touch_cb(0, 5, 0, 0); expect('', cyan, nil)
+pad:touch_cb(1, 9, 90, 90); expect('', cyan, nil) -- A lone off-star tap cannot toggle.
+pad:touch_cb(0, 4, 20, 30); expect('1/16:20,1/17:97,2/18:20,2/19:97', cyan, nil)
+pad:touch_cb(1, 9, 60, 60)
 latched = false
 expect('', cyan, nil)
-pad:touch_cb(1, 5, 0, 0); expect('', cyan, nil)
 pad:touch_cb(0, 5, 0, 0); expect('1/16:0,1/17:0,2/18:0,2/19:0', nil, nil)
 
 -- B crossing frozen A doesn't link until its controlling finger lifts.
@@ -500,13 +559,13 @@ freeze()
 pad:touch_cb(1, 4, 100, 90); expect('2/18:100,2/19:37', cyan, amber)
 pad:touch_cb(1, 1, 20, 30); expect('2/18:20,2/19:97', cyan, cyan)
 palette(false)
-pad:touch_cb(1, 1, 20, 46); expect('2/19:81', cyan, at(20,46))
-pad:touch_cb(1, 5, 0, 0); expect('', cyan, at(20,46))
-palette(false) -- Exactly the threshold on release still doesn't merge.
-pad:touch_cb(1, 4, 20, 44); expect('2/18:20,2/19:83', cyan, at(20,44))
+pad:touch_cb(1, 1, 20, 55); expect('2/19:72', cyan, at(20,55))
+pad:touch_cb(1, 5, 0, 0); expect('', cyan, at(20,55))
+palette(false) -- Just beyond the threshold on release stays Dual.
+pad:touch_cb(1, 4, 20, 54); expect('2/18:20,2/19:73', cyan, at(20,54))
 pad:touch_cb(1, 5, 0, 0)
 palette(true)
-expect('2/19:90,2/19:97', cyan, nil)
+expect('2/19:85,2/19:97', cyan, nil)
 pad:touch_cb(1, 4, 90, 90)
 pad:touch_cb(1, 1, 20, 30)
 pad:touch_cb(1, 5, 0, 0); expect('', cyan, nil)
@@ -545,7 +604,6 @@ palette(true)
 pad:touch_cb(0, 1, 60, 70)
 expect('1/16:60,1/17:57,2/18:60,2/19:57', at(60,70), nil)
 pad:touch_cb(1, 4, 100, 90)
-pad:touch_cb(2, 9, 80, 70)
 latched = false
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0)
@@ -561,7 +619,7 @@ pad:touch_cb(1, 5, 0, 0)
 emitted('2/18:0,2/19:0')
 advance(250)
 palette(true)
-assert(light(1, 8, 0) == 40, 'released merge ripple must reach the opposite corner in pink')
+assert(light(1, 8, 0) == 20, 'released merge ripple must reach the opposite corner in pink')
 -- A new contact is Dual immediately, even while the pink tail is fading.
 pad:touch_cb(0, 4, 0, 0)
 palette(false)
@@ -570,7 +628,7 @@ pad:touch_cb(1, 5, 127, 0)
 pad:touch_cb(0, 5, 0, 0)
 emitted('1/16:0,1/17:127,2/18:127,2/19:127,2/18:0,2/19:0,1/17:0')
 advance(250)
-assert(light(1, 8, 8) == 40 and light(2, 0, 8) == 40, 'both released waves must finish independently')
+assert(light(1, 8, 8) == 20 and light(2, 0, 8) == 20, 'both released waves must finish independently')
 expect('', nil, nil) -- No more CCs, and every layer eventually goes dark.
 
 pad:touch_cb(0, 4, 0, 0)
@@ -580,7 +638,7 @@ latched = true
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0)
 advance(250)
-assert(light(1, 8, 8) == 40 and light(2, 0, 8) == 40, 'Latch flash must not cancel either wave')
+assert(light(1, 8, 8) == 20 and light(2, 0, 8) == 20, 'Latch flash must not cancel either wave')
 expect('1/16:0,1/17:127,2/18:127,2/19:127', at(0,0), at(127,0))
 doubleTap(60, 60)
 latched = false
@@ -588,7 +646,7 @@ expectReturn(at(0,0), at(127,0))
 expect('', nil, nil)
 
 -- Feed actual RTM callbacks, then verify the resulting CC curve rather than
--- inspecting the preset's private tempo variable.
+-- inspecting the profile's private tempo variable.
 local started = false
 local function clock(byte)
   if byte == 250 then started, running = true, true
@@ -689,7 +747,7 @@ expect('', nil, nil)
 pad:touch_cb(0, 4, 0, 0)
 for tick = 1, 37 do advance(); assert(light(1, 8, 8) == 0) end
 advance()
-assert(light(1, 8, 8) == 40)
+assert(light(1, 8, 8) == 20)
 pad:touch_cb(0, 5, 0, 0)
 expect('1/16:0,1/17:127,1/17:0', nil, nil)
 
@@ -723,3 +781,49 @@ pulses(31250, 24)
 frame(1, cyan)
 whiteFrame()
 assert(#midi == 0)
+
+-- Lose a one-shot just after a Momentary release on the beat. Clocks keep
+-- arriving, but there is no star left for the beat handler to repaint.
+clock(250)
+clock(248)
+pad:touch_cb(0, 5, 20, 30)
+emitted('1/16:0,1/17:0')
+assert(pending and light(1, 1, 2) == 255)
+pending = false
+for i = 1, 48 do
+  if pending then advance(20) else now = now + 20000 end
+  clock(248)
+end
+frame(1, nil)
+frame(2, nil)
+whiteFrame()
+assert(not pending and #midi == 0, 'an empty pad must stay idle even with clock')
+
+-- Stop can arrive before a missed tick is overdue, then no further input.
+pad:touch_cb(0, 4, 20, 30)
+pad:touch_cb(0, 5, 20, 30)
+pending = false
+clock(252)
+expect('1/16:20,1/17:97,1/16:0,1/17:0', nil, nil)
+
+-- If clock disappears without Stop, the release itself must restart decay.
+pad:touch_cb(0, 4, 20, 30)
+clock(250)
+clock(248)
+pending = false
+pad:touch_cb(0, 5, 20, 30)
+expect('1/16:20,1/17:97,1/16:0,1/17:0', nil, nil)
+clock(252)
+
+-- Recovery in Latch clears only the trail, not the stars or the border.
+freeze()
+clock(250)
+clock(248)
+pad:touch_cb(0, 4, 20, 30)
+pad:touch_cb(0, 1, 50, 30)
+pad:touch_cb(0, 5, 50, 30)
+emitted('1/16:20,1/17:97,1/16:50')
+pending = false
+now = now + 20000
+clock(248)
+expect('', at(50,30), amber)
