@@ -1,12 +1,12 @@
-XYLayers, XYPhase, XYLatch, XYLinked, XYSync = nil
+XYLayers, XYRendering, XYLatch, XYLinked, XYSync = nil
 self:map()
 self:tim()
 
--- Timer events at 10, 15, 20 and 30 ms serve both cadences without idle ticks.
-function XYWake(rearm)
-  if rearm or not XYPhase then
-    XYPhase = XYPhase or 0
-    timer_start(0, XYPhase % 3 == 0 and 10 or 5)
+-- Only start an idle renderer. Input must not replace an outstanding frame.
+function XYWake()
+  if not XYRendering then
+    XYRendering = true
+    timer_start(0, FRAME_MS)
   end
 end
 
@@ -41,8 +41,7 @@ local function voice(layer, red, green, blue, x_channel, x_cc, y_channel, y_cc, 
       end
     end
     local last_x, last_y
-    function v.send(x, y, first, halfway)
-      if halfway then x, y = (v.rawX + x) // 2, (v.rawY + y) // 2 end
+    function v.send(x, y, first)
       local out_x, out_y = curve(x), curve(127 - y)
       if first or out_x ~= last_x then midi_send(x_channel, 176, x_cc, out_x) end
       if first or out_y ~= last_y then midi_send(y_channel, 176, y_cc, out_y) end

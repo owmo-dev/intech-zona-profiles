@@ -7,7 +7,7 @@ function XYLift(v, force)
   elseif v.x then
     v.send(0, 127, force)
     XYLinked, v.x = nil
-    XYPaint(v, true)
+    XYPaint(v)
   end
 end
 
@@ -22,10 +22,10 @@ function XYMode(owner_a, owner_b)
     if not owner_a then XYLift(XYA, true) end
     if not owner_b then XYLift(XYB, true) end
   end
-  XYWake(true)
+  XYWake()
 end
 
--- Releasing the linked star resets MIDI immediately, not the color of light still fading.
+-- Releasing the linked Control resets MIDI immediately, not the color of light still fading.
 local linkedPalette
 function XYWave(v, x, y)
   if v == XYA and XYLinked ~= linkedPalette then

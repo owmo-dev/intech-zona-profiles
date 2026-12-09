@@ -1,26 +1,28 @@
 local abs = math.abs
 
-function XYPaint(v, reset)
+function XYPaint(v)
   for cell = 0, GRID_LAST_CELL do
     local x, y = cell % GRID_SIDE, cell // GRID_SIDE
     local level = 0
-    local dist = v.x and (abs(x - v.x) + abs(y - v.y)) or 2 -- Outside the five-pixel star.
-    if dist <= 1 then
-      level = 255 - 40 * dist
+    if v.x and (x == v.x or x == v.x + 1) and (y == v.y or y == v.y + 1) then
+      level = 255
     else
       for _, wave in ipairs(v) do
-        if abs(x - wave.x) + abs(y - wave.y) == wave.radius then
-          level = math.max(level, 80 - (wave.radius - RIPPLE_START) * 60 // RIPPLE_SPAN)
+        -- A one-LED annulus: squared distance lies between (r - 0.5)² and (r + 0.5)².
+        local radius = wave.radius
+        local dx, dy = x - wave.x, y - wave.y
+        if abs(dx * dx + dy * dy - radius * radius - 0.25) < radius then
+          level = math.max(level, 80 - (radius - RIPPLE_START) * 60 // RIPPLE_SPAN)
         end
       end
     end
     v.ink[cell] = level
     local previous = v.pixels[cell] or 0
-    if level > previous or dist <= 1 and level < previous then
+    if level > previous then
       v.draw(cell, level)
     end
   end
-  XYWake(reset)
+  XYWake()
 end
 
 function XYPick(a, b, x, y)
@@ -35,10 +37,10 @@ end
 function XYMove(v, x, y, first)
   v.rawX, v.rawY = x, y
   v.send(x, y, first)
-  x, y = (x + 9) // 16, (y + 9) // 16
+  -- Each 16-value band selects one of eight adjacent LED pairs on that axis.
+  x, y = x // 16, y // 16
   if first and not XYLatch then
-    XYWave(v, x, y)
-    XYWake(true) -- Recover a dropped timer without restarting other layers’ fades.
+    XYWave(v, x + 0.5, y + 0.5)
   end
   if first or x ~= v.x or y ~= v.y then
     v.x, v.y = x, y
@@ -55,7 +57,7 @@ function XYMerge()
     XYSync = 2
     b.x = nil
     XYPaint(b)
-    XYWave(a, a.x, a.y)
+    XYWave(a, a.x + 0.5, a.y + 0.5)
     XYPaint(a)
   end
 end

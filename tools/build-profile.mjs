@@ -20,7 +20,7 @@ function aliases(type, names) {
 // Stable, Z-prefixed private globals shared by packed events.
 const privateGlobals = new Map(Object.entries({
   XYA: 'Za', XYB: 'Zb', XYLatch: 'Zl', XYLift: 'Zu', XYMove: 'Zm',
-  XYPick: 'Zk', XYPhase: 'Zt', XYWhite: 'Zw', XYMode: 'Zh', XYPaint: 'Zp',
+  XYPick: 'Zk', XYRendering: 'Zt', XYWhite: 'Zw', XYMode: 'Zh', XYPaint: 'Zp',
   XYLinked: 'Zj', XYMerge: 'Zg', XYSync: 'Zs', XYTap: 'Zq',
   XYWave: 'Zf', XYLayers: 'Zo', XYWake: 'Zn',
   JoyDraw: 'Jd', JoyTap: 'Ja', JoyTouch: 'Jh', JoyReturn: 'Jr', JoyMove: 'Jm', JoyLatch: 'Jl',
@@ -149,7 +149,7 @@ async function dualXY(dir, settings) {
   const gridSide = 9;
   const lastAxis = gridSide - 1;
   const rippleStart = 2;
-  const rippleEnd = 2 * lastAxis; // Corner-to-corner distance along rows and columns.
+  const rippleEnd = Math.round(Math.hypot(lastAxis, lastAxis)); // Outermost circular ring on the grid.
   const literals = {
     GRID_SIDE: gridSide,
     GRID_LAST_AXIS: lastAxis,
@@ -158,7 +158,8 @@ async function dualXY(dir, settings) {
     RIPPLE_START: rippleStart,
     RIPPLE_END: rippleEnd,
     RIPPLE_SPAN: rippleEnd - rippleStart,
-    TRAIL_RETAIN: 70, // Retain 70% on each 15 ms fade tick.
+    FRAME_MS: 15,
+    TRAIL_RETAIN: 70, // Retain 70% per frame.
     TRAIL_CUTOFF: 8,
     PROXIMITY_SQUARED: settings.proximityRadius ** 2
   };

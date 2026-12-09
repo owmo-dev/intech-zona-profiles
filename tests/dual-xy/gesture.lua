@@ -15,7 +15,7 @@ local api = {
   gpn = function() return 2 end,
   gpl = function(page) assert(page == 2); pageLoads = pageLoads + 1 end,
   math = math, ipairs = ipairs, pairs = pairs,
-  gtt = function(element, ms) assert(element == 0 and (ms == 5 or ms == 10)); pending = ms end,
+  gtt = function(element, ms) assert(element == 0 and ms == 15 and not pending, "one outstanding 15 ms frame"); pending = ms end,
   next = next,
   glag = function(element, cell)
     assert(element == 0 and cell >= 0 and cell <= 80 and cell % 1 == 0)
@@ -94,13 +94,11 @@ end
 
 local function shape(point, x, y)
   if not point then return 0 end
-  local function axis(value)
-    local pos = math.floor(value * 64 / 127 + 0.5) / 8
-    return math.floor(pos + 0.5)
+  local function nearestPair(value)
+    return math.min(7, math.floor(value * 8 / 127))
   end
-  local dist = math.abs(x - axis(point[1])) + math.abs(y - axis(point[2]))
-  if dist == 0 then return 255 end
-  if dist == 1 then return 215 end
+  local left, top = nearestPair(point[1]), nearestPair(point[2])
+  if x >= left and x <= left + 1 and y >= top and y <= top + 1 then return 255 end
   return 0
 end
 
@@ -129,16 +127,20 @@ local function expect(messages, cyan, amber)
 end
 
 local home = at(0, 127)
+local function radialBand(x, y, cx, cy)
+  return math.floor(math.sqrt((x - cx)^2 + (y - cy)^2) + 0.5)
+end
+
 local function checkStartup()
-  for _, sample in ipairs({{2, 80}, {3, 76}}) do
+  for _, sample in ipairs({{2, 80}, {3, 74}}) do
     local radius, brightness = sample[1], sample[2]
-    if radius == 3 then advance(20) end
+    if radius == 3 then advance(30) end
     for layer = 1, 2 do
       local topX = layer == 1 and 8 or 0
       for y = 0, 8 do
         for x = 0, 8 do
-          local top = math.abs(x - topX) + y
-          local bottom = math.abs(x - (8 - topX)) + 8 - y
+          local top = radialBand(x, y, topX, 0)
+          local bottom = radialBand(x, y, 8 - topX, 8)
           if top == radius or bottom == radius then
             assert(light(layer, x, y) == brightness, 'missing startup ring')
           elseif top ~= 2 and bottom ~= 2 then
@@ -237,7 +239,7 @@ pad:touch_cb(3, 4, 24, 96);  expect('1/16:6,1/17:12', at(24, 96), at(60, 60)) --
 pad:touch_cb(1, 1, 60, 61);  expect('2/19:68', at(24, 96), at(60, 61)) -- Same B, no new down.
 pad:touch_cb(3, 1, 33, 32);  expect('1/16:14,1/17:114', at(33, 32), at(60, 61))
 pad:touch_cb(3, 5, 0, 0);    expect('', at(33, 32), at(60, 61))
-pad:touch_cb(1, 5, 0, 0);    expect('', at(33, 32), at(60, 61)) -- Both lifted: both Hold stars stay.
+pad:touch_cb(1, 5, 0, 0);    expect('', at(33, 32), at(60, 61)) -- Both lifted: both held Controls stay.
 -- B is nearer. It stays owned even when dragged past A, and the next finger gets A.
 pad:touch_cb(1, 4, 64, 64);  expect('2/18:64,2/19:63', at(33, 32), at(64, 64))
 pad:touch_cb(1, 1, 32, 32);  expect('2/18:13,2/19:114', at(33, 32), at(32, 32))
@@ -257,7 +259,7 @@ emitted('2/18:0,2/19:0')
 pad:touch_cb(1, 5, 0, 0)
 expect('1/16:0,1/17:0', nil, nil)
 
--- Compare complete frames, including the dim arms and pixels left by the ripple.
+-- Compare complete frames, including trails and pixels left by the ripple.
 local function faded(level)
   level = level * 70 // 100
   return level >= 8 and level or 0
@@ -276,54 +278,58 @@ for layer = 1, 2 do
   advance(60)
   pad:touch_cb(1, 9, 127, 0)
   advance(30)
-  assert(light(layer, 0, 7) == 59, 'first wave stopped when the second was launched')
-  assert(light(layer, 6, 1) == 76, 'crossing fronts must show the brighter ring, not add')
+  assert(light(layer, 0, 5) == 60, 'first wave stopped when the second was launched')
+  assert(light(layer, 5, 0) == 74, 'crossing fronts must show the brighter ring, not add')
   pad:touch_cb(1, 9, 127, 127)
-  assert(light(layer, 0, 7) == 59, 'eviction must not erase light already emitted')
+  assert(light(layer, 0, 5) == 60, 'eviction must not erase light already emitted')
   advance(15)
-  assert(light(layer, 0, 7) == faded(59), 'the retired front must decay normally')
+  assert(light(layer, 0, 5) == faded(60), 'the retired front must decay normally')
   advance(15)
-  assert(light(layer, 0, 8) == 0, 'the oldest front must not advance after eviction')
-  assert(light(layer, 3, 0) == 68 and light(layer, 5, 8) == 76, 'both newer waves must advance')
+  assert(light(layer, 0, 6) == 0, 'the oldest front must not advance after eviction')
+  assert(light(layer, 6, 4) == 67 and light(layer, 7, 5) == 74, 'both newer waves must advance')
   if layer == 2 then
-    assert(light(1, 0, 0) == 55, 'rapid B taps must not displace the A ripple')
+    assert(light(1, 0, 0) == 54, 'rapid B taps must not displace the A ripple')
     pad:touch_cb(0, 5, 64, 64)
   end
   midi = {}
   expect('', nil, nil) -- Settles to black without further touches or MIDI.
 end
 pad:touch_cb(1, 4, 64, 64)
-assert(light(1, 5, 5) == 80) -- Radius two, away from the bright axes.
-advance()
-assert(light(1, 5, 5) == 80 and light(1, 6, 5) == 0)
-advance()
-assert(light(1, 6, 5) == 76)
-assert(light(1, 5, 5) == 80, 'a vacated ripple pixel holds until the next fade tick')
-assert(light(1, 4, 4) == 255 and light(1, 5, 4) == 215, 'the star must retain its brightness')
+-- The initial ring is symmetric about (4.5, 4.5), not any one of the four LEDs.
+for y = 0, 8 do
+  for x = 0, 8 do
+    local block = shape(at(64, 64), x, y)
+    local ring = radialBand(x, y, 4.5, 4.5) == 2 and 80 or 0
+    assert(light(1, x, y) == math.max(block, ring), 'wrong initial circle')
+  end
+end
+advance(30)
+assert(light(1, 4, 7) == 74)
+assert(light(1, 4, 6) == faded(80), 'a vacated ripple pixel must decay')
 pad:touch_cb(1, 1, 127, 64)
-assert(light(1, 6, 5) == 76, 'the ripple stays at the press location')
-pending = false -- A new press must recover a dropped one-shot.
+assert(light(1, 4, 7) == 74, 'the ripple stays at the press location')
+-- A new press must leave the pending frame alone.
 pad:touch_cb(0, 4, 0, 0)
 advance()
-assert(light(1, 2, 3) == 76 and light(2, 1, 1) == 80)
-assert(light(1, 5, 5) == faded(80), 'a second press must not postpone the first layer’s fade tick')
+assert(light(1, 2, 3) == 74 and light(2, 2, 0) == 80)
+assert(light(1, 4, 6) == faded(80), 'a second press must not postpone the first layer’s fade tick')
 pad:touch_cb(0, 4, 0, 0)
-advance()
-assert(light(2, 2, 1) == 76, 'duplicate down restarted the ripple')
--- The fixed 14-spacing sweep takes 250 ms (sampled every 10 ms).
+advance(20)
+assert(light(2, 3, 1) == 74, 'duplicate down restarted the ripple')
+-- The 250 ms circular sweep reaches the farthest band on the next render frame.
 local amberTail = snapshot(2)
-for elapsed = 25, 250, 5 do
+for elapsed = 35, 255, 5 do
   advance(5)
-  local motionTime = elapsed - elapsed % 10
-  local radius = math.min(16, 2 + motionTime * 14 // 250)
+  local motionTime = elapsed - elapsed % 15
+  local radius = math.min(11, 2 + motionTime * 9 // 250)
   for y = 0, 8 do
     for x = 0, 8 do
       local expected = shape(at(0, 0), x, y)
-      if x + y == radius then expected = math.ceil(20 + (16 - radius) * 60 / 14) end
+      if radialBand(x, y, 0.5, 0.5) == radius then expected = math.ceil(20 + (11 - radius) * 60 / 9) end
       local cell = y * 9 + x
       if expected == 0 then
         expected = amberTail[cell]
-        if (elapsed + 20) % 15 == 0 then expected = faded(expected) end
+        if elapsed % 15 == 0 then expected = faded(expected) end
       end
       amberTail[cell] = expected
       assert(light(2, x, y) == expected, 'only the front is refreshed; its tail must decay')
@@ -343,9 +349,15 @@ for cell = 0, 80 do
   assert(light(1, x, y) == (target > 0 and target or faded(before[cell])))
 end
 settle()
+pad:touch_cb(1, 1, 47, 32)
+frame(1, at(47, 32)) -- Still in the same LED pair.
+pad:touch_cb(1, 1, 48, 32)
+assert(light(1, 4, 2) == 255, 'the next column must light immediately')
+advance(15)
+assert(light(1, 2, 2) == faded(255), 'the vacated column must decay')
 pad:touch_cb(1, 1, 40, 32)
 settle()
-assert(light(1, 2, 2) == 215 and light(1, 3, 2) == 255, 'the cross follows the nearest LED')
+frame(1, at(40, 32))
 
 latched = true
 doubleTap(2, 32, 32)
@@ -357,7 +369,7 @@ whiteFrame(faded(255))
 advance(15)
 whiteFrame(faded(faded(255)))
 settle()
-frame(2, at(0, 0)) -- The same star clips at the corner in Hold.
+frame(2, at(0, 0)) -- All four LEDs remain visible in the corner in Hold.
 before = snapshot(2)
 pad:touch_cb(0, 1, 96, 96)
 pad:touch_cb(0, 5, 96, 96)
@@ -380,7 +392,7 @@ doubleTap(2, 64, 0)
 whiteFrame(255)
 before = snapshot(1)
 pad:touch_cb(1, 5, 0, 0)
-assert(light(1, 3, 2) == before[21] and before[21] == 255, 'release should not erase the footprint')
+assert(light(1, 2, 2) == before[20] and before[20] == 255, 'release should not erase the footprint')
 advance(15)
 for cell = 0, 80 do assert(light(1, cell % 9, cell // 9) == faded(before[cell])) end
 settle()
@@ -490,8 +502,8 @@ local function startLinked()
   emitted('2/18:28')
   palette(true)
   assert(light(1, 3, 2) == 80, 'pink ripple starts at A, not B')
-  advance(); emitted('2/18:13') -- Halfway at 10 ms.
-  advance(); expect('2/18:4', cyan, nil)
+  advance(15); emitted('2/18:13') -- Halfway on the first frame.
+  advance(15); expect('2/18:4', cyan, nil)
 end
 startLinked()
 pad:touch_cb(1, 1, 90, 90); expect('', cyan, nil)
@@ -582,7 +594,7 @@ emitted('1/16:0,1/17:0,2/18:0,2/19:0')
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0)
 emitted('') -- Both axes were already inside the zero taper.
-advance(250)
+advance(255)
 palette(true)
 assert(light(1, 8, 0) == 20, 'released merge ripple must reach the opposite corner in pink')
 -- A new contact is Dual immediately, even while the pink tail is fading.
@@ -592,7 +604,7 @@ pad:touch_cb(1, 4, 127, 0)
 pad:touch_cb(1, 5, 127, 0)
 pad:touch_cb(0, 5, 0, 0)
 emitted('1/16:0,1/17:127,2/18:127,2/19:127,2/18:0,2/19:0,1/17:0')
-advance(250)
+advance(255)
 assert(light(1, 8, 8) == 20 and light(2, 0, 8) == 20, 'both released waves must finish independently')
 expect('', nil, nil) -- No more CCs, and every layer eventually goes dark.
 
@@ -602,13 +614,45 @@ doubleTap(2, 60, 60)
 latched = true
 pad:touch_cb(0, 5, 0, 0)
 pad:touch_cb(1, 5, 0, 0)
-advance(250)
+advance(255)
 assert(light(1, 8, 8) == 20 and light(2, 0, 8) == 20, 'Latch flash must not cancel either wave')
 expect('1/16:0,1/17:127,2/18:127,2/19:127', at(0,0), at(127,0))
 doubleTap(3, 60, 60)
 latched = false
 emitted(resets)
 expect('', nil, nil)
+
+-- Replay the top-right border gesture: exit Latch, tap, then capture and drag A.
+for _, delay in ipairs({4, 14, 29, 59, 61, 89}) do
+  freeze()
+  pad:touch_cb(0, 4, 122, 0)
+  now = now + 65000
+  pad:touch_cb(0, 5, 122, 0)
+  now = now + 68000
+  pad:touch_cb(0, 4, 119, 1)
+  now = now + 65000
+  pad:touch_cb(0, 5, 119, 2)
+  latched = false
+  emitted(resets)
+  whiteFrame(255)
+  advance(delay)
+  pad:touch_cb(0, 4, 118, 7)
+  emitted('1/16:126,1/17:127')
+  local untilFade = 15 - delay % 15
+  advance(untilFade)
+  local level = 255
+  for i = 1, delay // 15 + 1 do level = faded(level) end
+  whiteFrame(level)
+  advance(64 - untilFade)
+  pad:touch_cb(0, 5, 118, 7)
+  emitted('1/16:0,1/17:0')
+  advance(85)
+  pad:touch_cb(0, 4, 120, 2)
+  pad:touch_cb(0, 1, 40, 98)
+  expect('1/16:127,1/17:127,1/16:22,1/17:10', at(40, 98), nil)
+  pad:touch_cb(0, 5, 40, 98)
+  expect('1/16:0,1/17:0', nil, nil)
+end
 
 -- Park A near bottom-left while B plays. Jitter inside A's taper must stay silent.
 pad:touch_cb(0, 4, 2, 126)
