@@ -21,7 +21,7 @@
         },
         {
           "event": 6,
-          "config": "--[[@cb]]if not Zt then return end if Zs then local x,y=Za.u,Za.v if Zs==2 then x,y=(Zb.u+x)//2,(Zb.v+y)//2 end Zb.s(x,y)Zs=Zs==2 and 1 end local a=Zs for _,v in ipairs(Zo)do local f for i=#v,1,-1 do local g=v[i]local h=g.r if h==11 then v[i]=v[#v]v[#v]=nil f=true else g.r=math.min(11,2+(gmicros()-g.t)//(250000//9))f=f or h~=g.r end end if f then Zp(v)end a=a or v[1]for d,c in next,v.p do local b=v.i[d]if c>b then local e=c*70//100 c=math.max(b,e>=8 and e or 0)v.d(d,c)a=a or c>b end end end if a then gtt(0,15)else Zt=nil end"
+          "config": "--[[@cb]]if not Zo then function Zc(v,l,q)local p={}local o function v.c(r,g,b,s)local t=math.max(r,g,b)o=function(m,n)if n then glc(m,l,(2*r+t)//3,(2*g+t)//3,(2*b+t)//3,1)else glc(m,l,r,g,b,1)end end for e=0,80 do local m=glag(0,e)o(m,p[e])if s then glpfs(m,l,0,0,0)end end end function v.d(e,d)local m=glag(0,e)if q and d>0 and d==v.i[e]then local n=d<255 if n~=p[e]then p[e]=n o(m,n)end end if d~=v.p[e]then v.p[e]=d>0 and d or nil glp(m,l,d)end end end return end if not Zt then return end if Zs then Ze()end local a=Zs for _,v in ipairs(Zo)do local h for i=#v,1,-1 do local j=v[i]local k=j.r if k==11 then v[i]=v[#v]v[#v]=nil h=true else j.r=math.min(11,2+(gmicros()-j.t)//(250000//9))h=h or k~=j.r end end if h then Zp(v)end a=a or v[1]for e,d in next,v.p do local c=v.i[e]if d>c then local f=d*70//100 d=math.max(c,f>=8 and f or 0)v.d(e,d)a=a or d>c end end end if a then gtt(0,15)else Zt=nil end"
         }
       ]
     },
@@ -30,7 +30,7 @@
       "events": [
         {
           "event": 0,
-          "config": "--[[@cb]]Zo,Zt,Zl,Zj,Zs=nil self:map()self:tim()function Zn()if not Zt then Zt=true gtt(0,15)end end local function n(B)return math.floor(B*B/(127-B*(127-B)/63.5)+math.min(B,32)/64)end local function a(d,w,u,t,m,l,k,j,p)local v={p={},i={}}function v.c(r,g,b,A)for s=0,80 do local z=glag(0,s)glc(z,d,r,g,b,1)if A then glpfs(z,d,0,0,0)end end end v.c(w,u,t,1)function v.d(s,q)v.p[s]=q>0 and q or nil glp(glag(0,s),d,q)end if p then Zf(v,p,0)Zf(v,8-p,8)Zp(v)function v.k(x,y)if v.x then local o=(x-v.u)^ 2+(y-v.v)^ 2 return o<=576 and o end end local i,h function v.s(x,y,c)local f,e=n(x),n(127-y)if c or f~=i then gms(m,176,l,f)end if c or e~=h then gms(k,176,j,e)end i,h=f,e if Zj and d==1 then Zs=nil Zb.s(x,y,c)end end end return v end Zw=a(0,255,255,255)Za=a(1,0,160,220,0,16,0,17,8)Zb=a(2,220,100,0,1,18,1,19,0)Zo={Za,Zb,Zw}"
+          "config": "--[[@cb]]Zo,Zt,Zl,Zj,Zs=nil self:map()self:tim()ele[0]:tim()function Zn()if not Zt then Zt=true gtt(0,15)end end function Ze()local x,y=Za.u,Za.v if Zs==2 then x,y=(Zb.u+x)//2,(Zb.v+y)//2 end Zb.s(x,y)Zs=Zs==2 and 1 end local function l(r)return math.floor(r*r/(127-r*(127-r)/63.5)+math.min(r,32)/64)end local function a(c,q,p,o,k,j,i,h,n)local v={p={},i={}}Zc(v,c,n)v.c(q,p,o,1)if n then Zf(v,n,0)Zf(v,8-n,8)Zp(v)function v.k(x,y)if v.x then local m=(x-v.u)^ 2+(y-v.v)^ 2 return m<=576 and m end end local g,f function v.s(x,y,b)local e,d=l(x),l(127-y)if b or e~=g then gms(k,176,j,e)end if b or d~=f then gms(i,176,h,d)end g,f=e,d if Zj and c==1 then Zs=nil Zb.s(x,y,b)end end end return v end Zw=a(0,255,255,255)Za=a(1,0,160,220,0,16,0,17,8)Zb=a(2,220,100,0,1,18,1,19,0)Zo={Za,Zb,Zw}"
         },
         {
           "event": 4,
@@ -38,7 +38,7 @@
         },
         {
           "event": 6,
-          "config": "--[[@cb]]local l=math.abs function Zp(v)for g=0,80 do local x,y=g%9,g//9 local f=0 if v.x and(x==v.x or x==v.x+1)and(y==v.y or y==v.y+1)then f=255 else for _,m in ipairs(v)do local i=m.r local k,j=x-m.x,y-m.y if l(k*k+j*j-i*i-0.25)<i then f=math.max(f,80-(i-2)*60//9)end end end v.i[g]=f local h=v.p[g]or 0 if f>h then v.d(g,f)end end Zn()end function Zk(a,b,x,y)b=b or Zj if not Zl then return not a and Za or not b and Zb end local e,d=Za.k(x,y),Zb.k(x,y)if e and not a and(b or not d or e<=d)then return Za end if not b and d then return Zb end return nil,not(e or d)end function Zm(v,x,y,c)v.u,v.v=x,y v.s(x,y,c)x,y=x//16,y//16 if c and not Zl then Zf(v,x+0.5,y+0.5)end if c or x~=v.x or y~=v.y then v.x,v.y=x,y Zp(v)end if not Zl then Zg()end end function Zg()local a,b=Za,Zb if b.x and a.k(b.u,b.v)then if not Zl then Zq()end Zj=true Zs=2 b.x=nil Zp(b)Zf(a,a.x+0.5,a.y+0.5)Zp(a)end end"
+          "config": "--[[@cb]]local k=math.abs function Zp(v)for g=0,80 do local x,y=g%9,g//9 local f=0 if v.x and(x==v.x or x==v.x+1)and(y==v.y or y==v.y+1)then f=255 else for _,l in ipairs(v)do local h=l.r local j,i=x-l.x,y-l.y if k(j*j+i*i-h*h-0.25)<h then f=math.max(f,8+56*(11-h)^ 2//81)end end end v.i[g]=f if f>0 and f>=(v.p[g]or 0)then v.d(g,f)end end Zn()end function Zk(a,b,x,y)b=b or Zj if not Zl then return not a and Za or not b and Zb end local e,d=Za.k(x,y),Zb.k(x,y)if e and not a and(b or not d or e<=d)then return Za end if not b and d then return Zb end return nil,not(e or d)end function Zm(v,x,y,c)v.u,v.v=x,y v.s(x,y,c)x,y=x//16,y//16 if c and not Zl then Zf(v,x+0.5,y+0.5)end if c or x~=v.x or y~=v.y then v.x,v.y=x,y Zp(v)end if not Zl then Zg()end end function Zg()local a,b=Za,Zb if b.x and a.k(b.u,b.v)then if not Zl then Zq()end Zj=true Zs=2 b.x=nil Zp(b)Zf(a,a.x+0.5,a.y+0.5)Zp(a)end end"
         }
       ]
     }

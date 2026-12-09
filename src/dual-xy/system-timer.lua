@@ -12,13 +12,12 @@ function XYPaint(v)
         local radius = wave.radius
         local dx, dy = x - wave.x, y - wave.y
         if abs(dx * dx + dy * dy - radius * radius - 0.25) < radius then
-          level = math.max(level, 80 - (radius - RIPPLE_START) * 60 // RIPPLE_SPAN)
+          level = math.max(level, 8 + 56 * (RIPPLE_END - radius)^2 // RIPPLE_SPAN_SQUARED)
         end
       end
     end
     v.ink[cell] = level
-    local previous = v.pixels[cell] or 0
-    if level > previous then
+    if level > 0 and level >= (v.pixels[cell] or 0) then
       v.draw(cell, level)
     end
   end

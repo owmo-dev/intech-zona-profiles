@@ -1,6 +1,7 @@
 XYLayers, XYRendering, XYLatch, XYLinked, XYSync = nil
 self:map()
 self:tim()
+ele[0]:tim() -- Install the LED brush before drawing the startup ripples.
 
 -- Only start an idle renderer. Input must not replace an outstanding frame.
 function XYWake()
@@ -8,6 +9,13 @@ function XYWake()
     XYRendering = true
     timer_start(0, FRAME_MS)
   end
+end
+
+function XYSyncStep()
+  local x, y = XYA.rawX, XYA.rawY
+  if XYSync == 2 then x, y = (XYB.rawX + x) // 2, (XYB.rawY + y) // 2 end
+  XYB.send(x, y)
+  XYSync = XYSync == 2 and 1
 end
 
 -- Round toward zero near the bottom; resume nearest-value rounding from raw 32 up.
@@ -18,18 +26,8 @@ end
 
 local function voice(layer, red, green, blue, x_channel, x_cc, y_channel, y_cc, top_x)
   local v = {pixels = {}, ink = {}}
-  function v.color(r, g, b, clear)
-    for cell = 0, GRID_LAST_CELL do
-      local address = led_address_get(0, cell)
-      led_color(address, layer, r, g, b, 1)
-      if clear then led_animation_phase_rate_type(address, layer, 0, 0, 0) end
-    end
-  end
+  XYBrush(v, layer, top_x)
   v.color(red, green, blue, 1)
-  function v.draw(cell, level)
-    v.pixels[cell] = level > 0 and level or nil -- Dark cells need no more fade ticks.
-    led_value(led_address_get(0, cell), layer, level)
-  end
   if top_x then -- Only A and B have MIDI mappings and startup ripples.
     XYWave(v, top_x, 0)
     XYWave(v, GRID_LAST_AXIS - top_x, GRID_LAST_AXIS)

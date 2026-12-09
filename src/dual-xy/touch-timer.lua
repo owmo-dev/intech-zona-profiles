@@ -1,11 +1,44 @@
+if not XYLayers then
+  function XYBrush(v, layer, colored)
+    local tinted = {}
+    local brush
+    function v.color(r, g, b, clear)
+      local peak = math.max(r, g, b)
+      -- Mix one-third toward the brightest channel; custom dark colors stay dark.
+      brush = function(address, ripple)
+        if ripple then
+          led_color(address, layer, (2 * r + peak) // 3, (2 * g + peak) // 3, (2 * b + peak) // 3, 1)
+        else
+          led_color(address, layer, r, g, b, 1)
+        end
+      end
+      for cell = 0, GRID_LAST_CELL do
+        local address = led_address_get(0, cell)
+        brush(address, tinted[cell])
+        if clear then led_animation_phase_rate_type(address, layer, 0, 0, 0) end
+      end
+    end
+    function v.draw(cell, level)
+      local address = led_address_get(0, cell)
+      if colored and level > 0 and level == v.ink[cell] then
+        local ripple = level < 255
+        if ripple ~= tinted[cell] then
+          tinted[cell] = ripple
+          brush(address, ripple)
+        end
+      end
+      if level ~= v.pixels[cell] then
+        v.pixels[cell] = level > 0 and level or nil
+        led_value(address, layer, level)
+      end
+    end
+  end
+  return
+end
+
 if not XYRendering then return end
 
-if XYSync then
-  local x, y = XYA.rawX, XYA.rawY
-  if XYSync == 2 then x, y = (XYB.rawX + x) // 2, (XYB.rawY + y) // 2 end
-  XYB.send(x, y)
-  XYSync = XYSync == 2 and 1
-end
+if XYSync then XYSyncStep() end
 local more = XYSync
 for _, v in ipairs(XYLayers) do
   local changed

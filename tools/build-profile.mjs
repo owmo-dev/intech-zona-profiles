@@ -22,7 +22,7 @@ const privateGlobals = new Map(Object.entries({
   XYA: 'Za', XYB: 'Zb', XYLatch: 'Zl', XYLift: 'Zu', XYMove: 'Zm',
   XYPick: 'Zk', XYRendering: 'Zt', XYWhite: 'Zw', XYMode: 'Zh', XYPaint: 'Zp',
   XYLinked: 'Zj', XYMerge: 'Zg', XYSync: 'Zs', XYTap: 'Zq',
-  XYWave: 'Zf', XYLayers: 'Zo', XYWake: 'Zn',
+  XYWave: 'Zf', XYLayers: 'Zo', XYWake: 'Zn', XYBrush: 'Zc', XYSyncStep: 'Ze',
   JoyDraw: 'Jd', JoyTap: 'Ja', JoyTouch: 'Jh', JoyReturn: 'Jr', JoyMove: 'Jm', JoyLatch: 'Jl',
   JoyX: 'Jx', JoyY: 'Jy', JoyFromX: 'Ju', JoyFromY: 'Jv', JoyFactory: 'Jf', JoySenders: 'Js'
 }));
@@ -36,8 +36,14 @@ const allowed = aliases('global', ['led_address_get', 'led_animation_phase_rate_
 for (const name of ['self', 'next', 'ipairs', 'math', ...privateGlobals.keys()]) allowed.add(name);
 const methods = aliases('touch', ['touch_x_min', 'touch_y_min', 'touch_x_max', 'touch_y_max']);
 
+function isTouchElement(node) {
+  return node.type === 'IndexExpression' && node.base.name === 'ele' && !node.base.isLocal &&
+    node.index.type === 'NumericLiteral' && node.index.value === 0;
+}
+
 function inspectEvent(script, compactVoiceFields = false) {
   const identifiers = [];
+  const touchTimerTargets = new Set();
   const fields = new Map();
   const ast = luaparse.parse(script, {
     luaVersion: '5.3', scope: true, ranges: true,
@@ -47,7 +53,7 @@ function inspectEvent(script, compactVoiceFields = false) {
         const field = node.key.name;
         fields.set(node.key, compactVoiceFields ? voiceFields.get(field) ?? field : field);
       }
-      if (node.type === 'IndexExpression' && !node.base.isLocal &&
+      if (node.type === 'IndexExpression' && !isTouchElement(node) && !node.base.isLocal &&
           !((node.base.base?.isLocal || node.base.base?.name === 'XYWhite') && ['pixels', 'ink'].includes(node.base.identifier?.name))) {
         throw new Error('Dynamic device lookup is not used by this profile');
       }
@@ -59,12 +65,22 @@ function inspectEvent(script, compactVoiceFields = false) {
           return;
         }
         if (node.base.name === 'math' && node.indexer === '.' && ['abs', 'floor', 'min', 'max'].includes(field)) return;
+        if (isTouchElement(node.base) && node.indexer === ':' && field === 'tim') {
+          touchTimerTargets.add(node.base.base);
+          return;
+        }
         const ok = node.indexer === ':' ? methods.has(field) || ['tim', 'map'].includes(field) : ['touch_cb', 'joystickControl'].includes(field);
         if (node.base.name !== 'self' || !ok) throw new Error('Unsupported device member: ' + field);
       }
     }
   });
+  for (const id of identifiers) {
+    if (id.name === 'ele' && id.isLocal === false && !touchTimerTargets.has(id)) {
+      throw new Error('Unsupported device element access');
+    }
+  }
   for (const { name } of ast.globals) {
+    if (name === 'ele' && touchTimerTargets.size) continue;
     if (!allowed.has(name)) throw new Error('Unsupported device global: ' + name);
   }
   return { identifiers, fields };
@@ -158,6 +174,7 @@ async function dualXY(dir, settings) {
     RIPPLE_START: rippleStart,
     RIPPLE_END: rippleEnd,
     RIPPLE_SPAN: rippleEnd - rippleStart,
+    RIPPLE_SPAN_SQUARED: (rippleEnd - rippleStart) ** 2,
     FRAME_MS: 15,
     TRAIL_RETAIN: 70, // Retain 70% per frame.
     TRAIL_CUTOFF: 8,

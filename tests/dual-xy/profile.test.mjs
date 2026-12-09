@@ -17,6 +17,8 @@ test('checked-in profile matches build, including all five events', async () => 
 test('build rejects unknown globals and element methods', () => {
   assert.throws(() => validateTouchSetup('fake_led(1)'), /Unsupported/);
   assert.throws(() => validateTouchSetup('self:fake_led(1)'), /Unsupported/);
+  assert.throws(() => validateTouchSetup('ele[1]:tim()'), /Dynamic device/);
+  assert.throws(() => validateTouchSetup('ele[0]:tim() local other = ele'), /Unsupported/);
 });
 
 test('packing preserves table keys, strings and locals that shadow a packed global', async () => {
@@ -65,13 +67,13 @@ test('partial slot settings drive MIDI and all three palettes without changing f
   }));
   runLua(await buildProfile('dual-xy', path), `
     local function noop() end
-    local colors, lit, midi = {}, {[0] = {}, {}, {}}, {}
+    local colors, lit, midi = {[0] = {}, {}, {}}, {[0] = {}, {}, {}}, {}
     local api = {
       glpfs = noop, gtt = noop,
       glp = function(cell, layer, level) lit[layer][cell] = level end,
       math = math, next = next, ipairs = ipairs,
       glag = function(_, cell) return cell end,
-      glc = function(_, layer, r, g, b) colors[layer] = r * 65536 + g * 256 + b end,
+      glc = function(cell, layer, r, g, b) colors[layer][cell] = r * 65536 + g * 256 + b end,
       gmicros = function() return 0 end,
       gms = function(ch, cmd, cc, value)
         assert(cmd == 176)
@@ -80,25 +82,27 @@ test('partial slot settings drive MIDI and all three palettes without changing f
     }
     local function event(code) return assert(load(code, nil, 't', api)) end
     api.self = {map = event(system_utility), tim = event(system_timer)}
+    api.ele = {[0] = {tim = event(touch_timer)}}
     event(system_setup)()
-    assert(colors[1] == 0xaa00cc and colors[2] == 0x00bb55)
+    assert(colors[1][6] == 0xb544cc and colors[2][2] == 0x3ebb77)
     local pad = {tim = event(touch_timer), txmi = noop, txma = noop, tymi = noop, tyma = noop}
     api.self = pad
     event(setup)()
     -- Sample each opening ring two LEDs in from its corner along the top or bottom row.
-    for _, cell in ipairs({6, 74}) do assert(lit[1][cell] == 80 and not lit[2][cell]) end
-    for _, cell in ipairs({2, 78}) do assert(lit[2][cell] == 80 and not lit[1][cell]) end
+    for _, cell in ipairs({6, 74}) do assert(lit[1][cell] == 64 and not lit[2][cell]) end
+    for _, cell in ipairs({2, 78}) do assert(lit[2][cell] == 64 and not lit[1][cell]) end
     assert(#midi == 0)
     pad:touch_cb(0, 4, 20, 30)
     pad:touch_cb(1, 4, 29, 30)
     assert(table.concat(midi, ',') == '1/0:4,1/17:116,2/18:10,16/19:116')
-    assert(colors[1] == 0xaa00cc)
+    assert(colors[1][10] == 0xaa00cc)
     pad:touch_cb(1, 1, 28, 30)
-    assert(colors[1] == 0x123456)
+    assert(colors[1][10] == 0x123456)
+    assert(colors[1][21] == 0x283f56)
     pad:touch_cb(0, 5, 20, 30)
     pad:touch_cb(1, 5, 28, 30)
     pad:touch_cb(0, 4, 50, 50)
-    assert(colors[1] == 0xaa00cc)
+    assert(colors[1][10] == 0xaa00cc)
   `);
   assert.deepEqual(await buildProfile('dual-xy'), profile);
 });
