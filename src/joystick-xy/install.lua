@@ -6,7 +6,7 @@ return function(pad, left, top, size, zones)
   pad:touch_y_min(0)
   pad:touch_x_max(1023)
   pad:touch_y_max(1023)
-  local touch = control(left, top, size, display(left, top, size), direction)
+  local touch = control(left, top, size, display(left, top, size), makeSenders)
   if not zones then pad.touch_cb = touch return end
   -- zona.touch normally drains the hardware queue. Let the firmware deliver
   -- each event to both handlers instead, so neither misses a queued release.

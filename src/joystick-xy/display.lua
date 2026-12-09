@@ -1,29 +1,34 @@
-return function(left, top, size)
-  local middle = size // 2
-  local function brightness(col, row, cx, cy)
-    if col == cx and row == cy then return 0 end
-    if math.abs(col - cx) <= 1 and math.abs(row - cy) <= 1 then return 255 end
-    return (col == middle or row == middle) and 38 or 0
-  end
-  local lastX, lastY
-  return function(x, y)
-    if x == lastX and y == lastY then return end
-    for row = 0, size - 1 do
-      for col = 0, size - 1 do
-        local level = brightness(col, row, x, y)
-        if not lastX or level ~= brightness(col, row, lastX, lastY) then
-          local address = led_address_get(0, left + col + 9 * (top + row))
-          if not lastX then
-            led_color_min(address, 1, 0, 0, 0)
-            -- The axes use the low end of this blue ramp; the outline uses full white.
-            led_color_mid(address, 1, 66, 94, 128)
-            led_color_max(address, 1, 255, 255, 255)
-            led_animation_phase_rate_type(address, 1, 0, 0, 0)
-          end
-          led_value(address, 1, level)
+local abs = math.abs
+local painted = {}
+local lastX, lastY
+local function draw(x, y)
+  if x == lastX and y == lastY then return end
+  for index = 0, LAST_CELL do
+    local col, row = index % SIDE, index // SIDE
+    local outline = math.max(abs(col - x), abs(row - y)) == 1 and 255 or 0
+    if painted[index] ~= outline then
+      local address = led_address_get(0, LED_CELL)
+      if not painted[index] then
+        -- Phase zero reveals this cell's fixed guide; phase 255 draws the white outline.
+        local dx, dy = col - MIDDLE, MIDDLE - row
+        local high = dy == 0 and X_RAMP or dx == 0 and Y_RAMP
+        local r, g, b = 0, 0, 0
+        if index == CENTRE_CELL then
+          r, g, b = CROSS_RGB
+        elseif high then
+          local low = 24 - high
+          r = (ORANGE_R * low + 12) // 24
+          g = (ORANGE_G * low + CYAN_G * high + 12) // 24
+          b = (CYAN_B * high + 12) // 24
         end
+        led_color_min(address, 1, r, g, b)
+        led_color_max(address, 1, 255, 255, 255)
+        led_animation_phase_rate_type(address, 1, 0, 0, 0)
       end
+      led_value(address, 1, outline)
+      painted[index] = outline
     end
-    lastX, lastY = x, y
   end
+  lastX, lastY = x, y
 end
+draw(MIDDLE, MIDDLE)

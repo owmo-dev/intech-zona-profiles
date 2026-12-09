@@ -185,28 +185,61 @@ async function dualXY(dir, settings) {
 }
 
 async function joystickXY(dir, settings) {
-  const [display, direction, control, install] = await Promise.all(
-    ['display', 'direction', 'control', 'install'].map(name => read(dir + name + '.lua'))
-  );
-  const constants = { PICKUP_SQUARED: Math.floor((settings.proximityRadius * 1023 / 127) ** 2) };
-  for (const direction of ['right', 'up', 'left', 'down']) {
-    const { channel, cc } = settings[direction];
-    constants[direction.toUpperCase() + '_CH'] = channel - 1;
-    constants[direction.toUpperCase() + '_CC'] = cc;
+  const { axisMode } = settings;
+  const modes = new Set(Object.values(axisMode));
+  const [display, control, install, split, centered] = await Promise.all([
+    read(dir + 'display.lua'), read(dir + 'control.lua'), read(dir + 'install.lua'),
+    modes.has('split') ? read(dir + 'split.lua') : '',
+    modes.has('centered') ? read(dir + 'centered.lua') : ''
+  ]);
+  function sender(axis, first, second) {
+    const a = settings[first], b = settings[second];
+    const output = ({ channel, cc }) => `output(${channel - 1}, ${cc})`;
+    if (axisMode[axis] === 'split') return `split(${output(a)}, ${output(b)})`;
+    if (a.channel !== b.channel || a.cc !== b.cc) {
+      throw new Error(`axisMode.${axis}: centered requires ${first} and ${second} to use the same channel and CC`);
+    }
+    return `centered(${output(a)})`;
   }
-  const mapped = control.replace(/\b[A-Z][A-Z_]+\b/g, key => constants[key] ?? key);
-  const helpers = `local display = (function() ${display} end)()
-local direction = (function() ${direction} end)()`;
-  const setup = `${helpers}
+  function guides(geometry) {
+    // Each ramp runs from 0 (orange) to 24 (cyan). The crossing is painted separately.
+    const ramp = (axis, offset) => axisMode[axis] === 'split'
+      ? `abs(${offset}) * ${geometry.splitStep}`
+      : `(${offset} + ${geometry.MIDDLE}) * ${geometry.centeredStep}`;
+    // Scale both Dual XY hues to the same guide brightness; leave the white outline independent.
+    const guidePeak = 51; // 20% of 255. Both source colours peak at 220.
+    const orange = [guidePeak, Math.round(100 * guidePeak / 220), 0];
+    const cyan = [0, Math.round(160 * guidePeak / 220), guidePeak];
+    const midpoint = orange.map((value, i) => Math.round((value + cyan[i]) / 2));
+    const crossing = modes.has('split') ? orange : midpoint;
+    const terms = {
+      ...geometry, X_RAMP: ramp('x', 'dx'), Y_RAMP: ramp('y', 'dy'),
+      CROSS_RGB: crossing.join(', '),
+      ORANGE_R: orange[0], ORANGE_G: orange[1], CYAN_G: cyan[1], CYAN_B: cyan[2]
+    };
+    return display.replace(/\b[A-Z][A-Z_]+\b/g, key => terms[key] ?? key);
+  }
+  const senders = `local function makeSenders(output)
+  ${split}
+  ${centered}
+  return ${sender('x', 'right', 'left')}, ${sender('y', 'up', 'down')}
+end`;
+  const setup = `${guides({ SIDE: 9, MIDDLE: 4, LAST_CELL: 80, CENTRE_CELL: 40, centeredStep: 3, splitStep: 6, LED_CELL: 'index' })}
+    ${senders}
     self:touch_x_min(0) self:touch_y_min(0) self:touch_x_max(1023) self:touch_y_max(1023)
     self:tim()
-    self.touch_cb = self.joystickControl(0, 0, 9, display(0, 0, 9), direction)`;
+    self.touch_cb = self.joystickControl(0, 0, 9, draw, makeSenders)`;
   // Timer installs the factory on this element; no timer is scheduled.
-  const timer = `self.joystickControl = (function() ${mapped} end)()`;
+  const timer = `self.joystickControl = (function() ${control} end)()`;
   const scripts = new Map([['0/6', packEvent(timer)], ['0/0', packEvent(setup)]]);
   const library = GridScript.compressScript(withoutComments(
-    `${helpers}
-local control = (function() ${mapped} end)()
+    `local function display(left, top, size)
+  local middle = size // 2
+  ${guides({ SIDE: 'size', MIDDLE: 'middle', LAST_CELL: 'size * size - 1', CENTRE_CELL: 'middle * (size + 1)', centeredStep: '(12 // middle)', splitStep: '(24 // middle)', LED_CELL: 'left + col + 9 * (top + row)' })}
+  return draw
+end
+${senders}
+local control = (function() ${control} end)()
 ${install}`
   )) + '\n';
   return { scripts, library };

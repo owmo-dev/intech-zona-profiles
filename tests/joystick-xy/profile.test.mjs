@@ -35,14 +35,18 @@ async function play({ preset, library }, scenario) {
   if (status !== lua.LUA_OK) assert.fail(to_jsstring(lua.lua_tostring(state, -1)));
 }
 
-test('pickup, release, edge clipping and centre crossings work on the packed preset', async () => {
+test('snap on touch, release, edge clipping and centre crossings work on the packed preset', async () => {
   await play(factory, `
     self:ini()
     checkGrid(4, 4)
-    self:touch_cb(0, 4, 0, 0) -- A miss cannot swipe into ownership.
+    self:touch_cb(0, 4, 0, 0)
+    expect("1/16:0,1/18:127,1/19:0,1/17:127")
+    self:touch_cb(0, 5, 0, 0)
+    checkGrid(0, 0)
+    self:touch_cb(0, 9, 1023, 1023) -- Jump straight to the opposite corner.
+    expect("1/18:0,1/16:127,1/17:0,1/19:127")
+    checkGrid(8, 8)
     self:touch_cb(0, 1, 512, 512)
-    self:touch_cb(0, 1, 700, 512)
-    self:touch_cb(0, 5, 700, 512)
     expect("")
     self:touch_cb(0, 4, 512, 512)
     expect("1/16:0,1/18:0,1/19:0,1/17:0")
@@ -70,12 +74,12 @@ test('pickup, release, edge clipping and centre crossings work on the packed pre
   `);
 });
 
-test('a quick pickup sends the resolved position once, not the previous position', async () => {
+test('a quick tap sends the resolved position once, not the previous position', async () => {
   await play(factory, `
     self:ini()
     self:touch_cb(0, 9, 576, 447) -- This near-centre diagonal tap used to send two CCs at 2.
     expect("1/18:0,1/16:0,1/19:0,1/17:0")
-    self:touch_cb(0, 9, 640, 512) -- Right of the held centre, but within reach.
+    self:touch_cb(0, 9, 640, 512)
     expect("1/18:0,1/16:13,1/19:0,1/17:0")
     self:touch_cb(1, 4, 640, 512)
     expect("1/18:0,1/16:13,1/19:0,1/17:0")
@@ -126,10 +130,8 @@ test('partial overrides apply to preset and regional library; sizes and inputs a
   const custom = await buildArtifacts('joystick-xy', path);
   await play(custom, `
     self:ini()
-    self:touch_cb(0, 4, 580, 512) -- Just outside the configured 8/127 radius.
-    self:touch_cb(0, 1, 0, 0)
-    self:touch_cb(0, 5, 0, 0)
-    expect("")
+    self:touch_cb(0, 9, 1023, 1023) -- A legacy pickup radius must not limit taps.
+    expect("1/127:0,1/16:127,16/17:0,1/19:127")
     self:touch_cb(1, 4, 512, 512)
     expect("1/16:0,1/127:0,1/19:0,16/17:0")
     self:touch_cb(1, 1, 0, 0)
@@ -140,7 +142,8 @@ test('partial overrides apply to preset and regional library; sizes and inputs a
     assert(load(library))()(self, 2, 1, 5, zones)
     assert(pixels[0] == nil and pixels[4 + 3 * 9] == 0 and pixels[5 + 3 * 9] == 255)
     self:touch_cb(2, 4, 100, 250) -- Neighbouring zone.
-    self:touch_cb(2, 5, 100, 250)
+    self:touch_cb(2, 1, 512, 398) -- Sliding in does not claim the joystick.
+    self:touch_cb(2, 5, 512, 398)
     expect("")
     self:touch_cb(0, 4, 512, 398)
     expect("1/16:0,1/127:0,1/19:0,16/17:0")
@@ -154,7 +157,7 @@ test('partial overrides apply to preset and regional library; sizes and inputs a
     self:touch_cb(0, 1, 513, 399)
     self:touch_cb(0, 5, 513, 399)
     expect("")
-    assert(received == 8 and pixels[4 + 3 * 9] == 0 and pixels[0] == nil)
+    assert(received == 9 and pixels[4 + 3 * 9] == 0 and pixels[0] == nil)
   `);
   for (const invalid of [{ up: { channel: 0 } }, { left: { cc: 128 } }, { proximityRadius: 65 }, { color: 0 }]) {
     await writeFile(path, JSON.stringify(invalid));
@@ -165,4 +168,94 @@ test('partial overrides apply to preset and regional library; sizes and inputs a
   ).concat([['proximityRadius', 64]]))));
   const largest = await buildArtifacts('joystick-xy', path);
   assert.ok(largest.preset.configs.events.every(({ config }) => config.length <= 908));
+});
+
+test('all axis-mode combinations preserve touch claims, centre snapshots and MIDI polarity', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'joystick-xy-modes-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'config.json');
+  for (const x of ['split', 'centered']) for (const y of ['split', 'centered']) {
+    const left = { channel: 16, cc: 126 }, down = { channel: 16, cc: 124 };
+    await writeFile(path, JSON.stringify({
+      axisMode: { x, y }, proximityRadius: 64, left, down,
+      right: x === 'centered' ? left : { channel: 16, cc: 127 },
+      up: y === 'centered' ? down : { channel: 16, cc: 125 }
+    }));
+    const custom = await buildArtifacts('joystick-xy', path);
+    const centre = [
+      x === 'centered' ? '16/126:63' : '16/127:0,16/126:0',
+      y === 'centered' ? '16/124:63' : '16/124:0,16/125:0'
+    ].join(',');
+    const topRight = [
+      x === 'centered' ? '16/126:127' : '16/127:127',
+      y === 'centered' ? '16/124:127' : '16/125:127'
+    ].join(',');
+    const bottomLeft = [
+      x === 'centered' ? '16/126:0' : '16/127:0,16/126:127',
+      y === 'centered' ? '16/124:0' : '16/125:0,16/124:127'
+    ].join(',');
+    for (const setup of ['self:ini()', 'assert(load(library))()(self, 0, 0, 9)']) {
+      await play(custom, `
+        ${setup}
+        local orange, midpoint, cyan = 0x331700, 0x1a1e1a, 0x002533
+        local crossing = ${x === 'centered' && y === 'centered' ? 'midpoint' : 'orange'}
+        local leftTip = ${x === 'centered' ? 'orange' : 'cyan'}
+        local bottomTip = ${y === 'centered' ? 'orange' : 'cyan'}
+        assert(colorAt(40) == crossing and colorAt(41) == 0xffffff)
+        assert(colorAt(36) == leftTip and colorAt(44) == cyan)
+        assert(colorAt(76) == bottomTip and colorAt(4) == cyan)
+        assert(colorAt(38) == ${x === 'centered' ? '0x261b0d' : 'midpoint'})
+        assert(colorAt(58) == ${y === 'centered' ? '0x261b0d' : 'midpoint'})
+        assert(colorAt(42) == ${x === 'centered' ? '0x0d2226' : 'midpoint'})
+        assert(colorAt(22) == ${y === 'centered' ? '0x0d2226' : 'midpoint'})
+        -- The hole shows its own cell; the old outline restores the guide behind it.
+        self:touch_cb(1, 4, 512, 512)
+        self:touch_cb(1, 1, 0, 512)
+        assert(colorAt(36) == leftTip and colorAt(37) == 0xffffff and colorAt(40) == crossing)
+        self:touch_cb(1, 1, 0, 0)
+        assert(colorAt(0) == 0 and colorAt(36) == leftTip)
+        ${x === 'split' ? 'assert(colorAt(39) == 0x261b0d and colorAt(41) == 0x261b0d and colorAt(43) == 0x0d2226)' : ''}
+        ${y === 'split' ? 'assert(colorAt(31) == 0x261b0d and colorAt(49) == 0x261b0d and colorAt(67) == 0x0d2226)' : ''}
+        self:touch_cb(1, 1, 512, 512)
+        self:touch_cb(1, 5, 512, 512)
+        messages = {}
+        self:touch_cb(0, 4, 512, 512)
+        expect("${centre}")
+        self:touch_cb(0, 1, 1023, 0)
+        expect("${topRight}")
+        self:touch_cb(0, 1, 0, 1023)
+        expect("${bottomLeft}")
+        self:touch_cb(0, 1, 512, 512)
+        expect("${centre}")
+        self:touch_cb(0, 1, 513, 510)
+        self:touch_cb(0, 5, 513, 510)
+        expect("")
+      `);
+    }
+  }
+});
+
+test('centered axes require matching MIDI destinations after defaults are applied', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'joystick-xy-settings-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'config.json');
+  for (const [config, error] of [
+    [{ axisMode: { x: 'centered' } }, /axisMode.x.*same channel and CC/],
+    [{ axisMode: { y: 'centered' }, down: { cc: 17, channel: 16 } }, /axisMode.y.*same channel and CC/],
+    [{ axisMode: { x: 'linear' } }, /config.json/],
+    [{ axisMode: { z: 'centered' } }, /config.json/]
+  ]) {
+    await writeFile(path, JSON.stringify(config));
+    await assert.rejects(buildArtifacts('joystick-xy', path), error);
+  }
+  await writeFile(path, JSON.stringify({ axisMode: { x: 'centered' }, left: { cc: 16 } }));
+  await play(await buildArtifacts('joystick-xy', path), `
+    self:ini()
+    self:touch_cb(0, 4, 512, 512)
+    expect("1/16:63,1/19:0,1/17:0")
+    self:touch_cb(0, 1, 640, 512)
+    expect("1/16:70")
+    self:touch_cb(0, 1, 383, 512)
+    expect("1/16:57")
+  `);
 });

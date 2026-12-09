@@ -3,5 +3,5 @@
   "up":    { "channel": 1, "cc": 17 },
   "left":  { "channel": 1, "cc": 18 },
   "down":  { "channel": 1, "cc": 19 },
-  "proximityRadius": 24
+  "axisMode": { "x": "split", "y": "split" }
 }

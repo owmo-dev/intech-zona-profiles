@@ -1,4 +1,4 @@
-local messages, pixels = {}, {}
+local messages, pixels, guides = {}, {}, {}
 local function noop() end
 -- grid_ui_register_script wraps each event and restores EFN after its body.
 local function firmwareEvent(name, body)
@@ -14,9 +14,14 @@ function glp(cell, layer, level)
   assert(layer == 1)
   pixels[cell] = level
 end
-gln, glpfs = noop, noop
-function gld(_, layer, r, g, b)
-  assert(layer == 1 and r == 66 and g == 94 and b == 128)
+glpfs = noop
+function gln(cell, layer, r, g, b)
+  assert(layer == 1)
+  guides[cell] = r * 65536 + g * 256 + b
+end
+local function colorAt(cell)
+  assert(pixels[cell] == 0 or pixels[cell] == 255)
+  return pixels[cell] == 255 and 0xffffff or guides[cell]
 end
 function glx(_, layer, r, g, b)
   assert(layer == 1 and r == 255 and g == 255 and b == 255)
@@ -33,7 +38,7 @@ end
 local function checkGrid(x, y)
   for cell = 0, 80 do
     local col, row = cell % 9, cell // 9
-    local box = math.abs(col - x) <= 1 and math.abs(row - y) <= 1
-    assert(pixels[cell] == (col == x and row == y and 0 or box and 255 or (col == 4 or row == 4) and 38 or 0))
+    local outline = math.max(math.abs(col - x), math.abs(row - y)) == 1
+    assert(pixels[cell] == (outline and 255 or 0))
   end
 end

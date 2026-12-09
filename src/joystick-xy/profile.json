@@ -1,7 +1,7 @@
 {
   "id": "99af70c0-01d4-4b70-8ce4-a1a21d8ec483",
   "name": "Joystick XY",
-  "description": "A centre-zero MIDI joystick with independent CCs for right, up, left and down. Release to hold its position.",
+  "description": "A MIDI joystick with split or centered axes. Release to hold its position.",
   "createdAt": "2026-12-08T00:00:00.000Z",
   "modifiedAt": "2026-12-08T00:00:00.000Z"
 }

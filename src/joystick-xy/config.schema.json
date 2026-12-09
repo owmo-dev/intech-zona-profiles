@@ -20,7 +20,19 @@
       "type": "integer",
       "minimum": 8,
       "maximum": 64,
-      "default": 24
+      "description": "Accepted for older configurations; ignored."
+    },
+    "axisMode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "$ref": "#/definitions/mode"
+        },
+        "y": {
+          "$ref": "#/definitions/mode"
+        }
+      }
     }
   },
   "definitions": {
@@ -39,6 +51,14 @@
           "maximum": 127
         }
       }
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "split",
+        "centered"
+      ],
+      "default": "split"
     }
   }
 }
