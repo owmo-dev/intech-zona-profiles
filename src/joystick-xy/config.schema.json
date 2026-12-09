@@ -22,6 +22,12 @@
       "maximum": 64,
       "description": "Accepted for older configurations; ignored."
     },
+    "returnMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5000,
+      "default": 125
+    },
     "axisMode": {
       "type": "object",
       "additionalProperties": false,

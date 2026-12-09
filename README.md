@@ -4,7 +4,7 @@ A collection of custom profiles for the Intech Studio ZONA.
 
 **[Dual XY](src/dual-xy/README.md)** — Move two pairs of MIDI CCs independently, link them to one finger, or latch them in place.
 
-**[Joystick XY](src/joystick-xy/README.md)** — An XY joystick with easy-to-center axes. Use one MIDI CC per axis or a separate CC for each direction.
+**[Joystick XY](src/joystick-xy/README.md)** — An XY joystick with easy-to-center axes. Let it spring back or latch it in place. Use one MIDI CC per axis or a separate CC for each direction.
 
 ## Install
 

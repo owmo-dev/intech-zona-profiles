@@ -1,4 +1,4 @@
-local messages, pixels, guides = {}, {}, {}
+local messages, pixels, guides, midColors = {}, {}, {}, {}
 local function noop() end
 -- grid_ui_register_script wraps each event and restores EFN after its body.
 local function firmwareEvent(name, body)
@@ -19,7 +19,12 @@ function gln(cell, layer, r, g, b)
   assert(layer == 1)
   guides[cell] = r * 65536 + g * 256 + b
 end
+function gld(cell, layer, r, g, b)
+  assert(layer == 1)
+  midColors[cell] = r * 65536 + g * 256 + b
+end
 local function colorAt(cell)
+  if pixels[cell] == 128 then return midColors[cell] or 0 end
   assert(pixels[cell] == 0 or pixels[cell] == 255)
   return pixels[cell] == 255 and 0xffffff or guides[cell]
 end
@@ -41,4 +46,24 @@ local function checkGrid(x, y)
     local outline = math.max(math.abs(col - x), math.abs(row - y)) == 1
     assert(pixels[cell] == (outline and 255 or 0))
   end
+end
+
+local now, pending = 0, nil
+function gmicros() return now end
+function gtt(element, delay)
+  assert(element == 0 and delay > 0)
+  pending = delay
+end
+local system = {
+  ini = firmwareEvent("ini", sysSetup), tim = firmwareEvent("tim", sysTimer),
+  map = firmwareEvent("map", utility)
+}
+local function startProfile()
+  system:ini()
+  self:ini()
+end
+local function tick(elapsed)
+  assert(pending)
+  now, pending = now + elapsed, nil
+  self:tim()
 end

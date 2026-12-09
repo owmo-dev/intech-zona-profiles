@@ -1,11 +1,12 @@
 local abs = math.abs
 local painted = {}
-local lastX, lastY
-local function draw(x, y)
-  if x == lastX and y == lastY then return end
+local lastX, lastY, lastLatch
+local function draw(x, y, latch)
+  if x == lastX and y == lastY and latch == lastLatch then return end
   for index = 0, LAST_CELL do
     local col, row = index % SIDE, index // SIDE
     local outline = math.max(abs(col - x), abs(row - y)) == 1 and 255 or 0
+    LATCH_BORDER
     if painted[index] ~= outline then
       local address = led_address_get(0, LED_CELL)
       if not painted[index] then
@@ -22,6 +23,7 @@ local function draw(x, y)
           b = (CYAN_B * high + 12) // 24
         end
         led_color_min(address, 1, r, g, b)
+        LATCH_MID_COLOR
         led_color_max(address, 1, 255, 255, 255)
         led_animation_phase_rate_type(address, 1, 0, 0, 0)
       end
@@ -29,6 +31,6 @@ local function draw(x, y)
       painted[index] = outline
     end
   end
-  lastX, lastY = x, y
+  lastX, lastY, lastLatch = x, y, latch
 end
 draw(MIDDLE, MIDDLE)

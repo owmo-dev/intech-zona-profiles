@@ -10,23 +10,26 @@ const root = new URL('../../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
 const factory = await buildArtifacts('joystick-xy');
 
-test('profile and Editor exports match the build and share the touch events', async () => {
+test('profile and Editor exports match the build and fit the event limit', async () => {
   const { profile, preset, library } = factory;
   assert.deepEqual(JSON.parse(await read('profiles/joystick-xy.json')), profile);
   assert.deepEqual(JSON.parse(await read('presets/joystick-xy.preset.json')), preset);
   assert.equal(await read('presets/joystick_xy.lua'), library);
   assert.equal(preset.configType, 'preset');
   assert.equal(preset.type, 'touch');
-  assert.deepEqual(preset.configs, profile.configs[0]);
+  assert.ok(preset.configs.events.every(({ config }) => config.length <= 908));
   assert.notEqual(profile.id, preset.id);
 });
 
-async function play({ preset, library }, scenario) {
+async function play({ profile, preset, library }, scenario, wholeProfile = false) {
   const { lua, lauxlib, lualib, to_jsstring, to_luastring } = fengari;
   const state = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(state);
-  for (const [key, source] of [['setup', preset.configs.events[0].config],
-    ['timer', preset.configs.events[1].config], ['library', library]]) {
+  const touchEvents = wholeProfile ? profile.configs[0].events : preset.configs.events;
+  const system = profile.configs.find(element => element.controlElementNumber === 255);
+  for (const [key, source] of [['setup', touchEvents[0].config], ['timer', touchEvents[1].config],
+    ['sysSetup', system.events[0].config], ['utility', system.events[1].config],
+    ['sysTimer', system.events[2].config], ['library', library]]) {
     lua.lua_pushstring(state, to_luastring(source));
     lua.lua_setglobal(state, to_luastring(key));
   }
@@ -159,7 +162,7 @@ test('partial overrides apply to preset and regional library; sizes and inputs a
     expect("")
     assert(received == 9 and pixels[4 + 3 * 9] == 0 and pixels[0] == nil)
   `);
-  for (const invalid of [{ up: { channel: 0 } }, { left: { cc: 128 } }, { proximityRadius: 65 }, { color: 0 }]) {
+  for (const invalid of [{ up: { channel: 0 } }, { left: { cc: 128 } }, { proximityRadius: 65 }, { returnMs: 0 }, { returnMs: 5001 }, { returnMs: 2.5 }, { color: 0 }]) {
     await writeFile(path, JSON.stringify(invalid));
     await assert.rejects(buildArtifacts('joystick-xy', path), /config.json/);
   }
@@ -258,4 +261,130 @@ test('centered axes require matching MIDI destinations after defaults are applie
     self:touch_cb(0, 1, 383, 512)
     expect("1/16:57")
   `);
+});
+
+test('Momentary captures the visible Control, eases back and can be caught mid-return', async () => {
+  await play(factory, `
+    startProfile()
+    self:touch_cb(1, 4, 0, 0)
+    self:touch_cb(1, 1, 512, 512) -- A miss cannot swipe into ownership.
+    self:touch_cb(1, 3, 512, 512)
+    expect("")
+    self:touch_cb(0, 4, 640, 512) -- Grab the outline without changing the value.
+    expect("1/16:0,1/18:0,1/19:0,1/17:0")
+    self:touch_cb(0, 1, 640, 512)
+    expect("")
+    self:touch_cb(0, 1, 1023, 0)
+    expect("1/16:127,1/17:127")
+    self:touch_cb(0, 5, 1023, 0)
+    assert(pending == 15)
+    tick(31250)
+    checkGrid(8, 0) -- A quarter of the time moves just 1/16 of the distance.
+    tick(31250)
+    checkGrid(7, 1)
+    self:touch_cb(3, 4, 895, 128) -- Catch the moving Control.
+    messages = {}
+    tick(125000)
+    checkGrid(7, 1)
+    expect("")
+    assert(not pending)
+    self:touch_cb(3, 3, 895, 128)
+    tick(125000)
+    checkGrid(4, 4)
+    expect("1/16:0,1/18:0,1/19:0,1/17:0")
+    assert(not pending)
+  `, true);
+});
+
+test('empty-space double-taps toggle Latch without interrupting a held Control', async () => {
+  await play(factory, `
+    startProfile()
+    local function tap(x, y) self:touch_cb(1, 9, x, y) end
+    self:touch_cb(0, 4, 512, 512)
+    self:touch_cb(0, 1, 1023, 512)
+    messages = {}
+    tap(1023, 512) tap(1023, 512) -- On the Control.
+    tap(0, 0)
+    now = now + 400000
+    tap(0, 0) -- Too late.
+    assert(pixels[0] == 0)
+    self:touch_cb(1, 4, 0, 0)
+    self:touch_cb(1, 1, 0, 512) -- A swipe isn't a tap.
+    self:touch_cb(1, 5, 0, 512)
+    tap(0, 0)
+    assert(pixels[0] == 0)
+    self:touch_cb(1, 4, 0, 0)
+    self:touch_cb(1, 5, 0, 0)
+    for _, cell in ipairs({0, 8, 72, 80}) do assert(colorAt(cell) == 0x141414) end
+    assert(colorAt(4) == guides[4] and colorAt(36) == guides[36])
+    assert(colorAt(43) == 0xffffff) -- The Control outline still takes priority.
+    expect("")
+    self:touch_cb(0, 5, 1023, 512)
+    assert(not pending)
+    tap(512, 512) -- A single tap cannot move or unlatch it.
+    expect("")
+    self:touch_cb(2, 4, 1023, 512)
+    expect("1/18:0,1/16:127,1/19:0,1/17:0")
+    tap(0, 0) tap(0, 0)
+    expect("")
+    assert(pixels[0] == 0 and not pending)
+    self:touch_cb(2, 3, 1023, 512)
+    tick(125000)
+    checkGrid(4, 4)
+    expect("1/16:0,1/18:0,1/19:0,1/17:0")
+  `, true);
+});
+
+test('Latch toggles with a free Control, other contacts, or a return in progress', async () => {
+  await play(factory, `
+    startProfile()
+    local function double()
+      self:touch_cb(1, 4, 0, 0)
+      self:touch_cb(1, 5, 0, 0)
+      self:touch_cb(2, 9, 0, 0)
+    end
+    self:touch_cb(3, 4, 1023, 0) -- Unrelated contact remains down.
+    double()
+    assert(colorAt(0) == 0x141414 and not pending)
+    expect("") -- Arming Latch at startup must not send a MIDI snapshot.
+    self:touch_cb(0, 4, 512, 512)
+    self:touch_cb(0, 1, 1023, 512)
+    self:touch_cb(0, 5, 1023, 512)
+    self:touch_cb(3, 5, 1023, 0)
+    assert(not pending)
+    messages = {}
+    double()
+    assert(colorAt(0) == 0 and pending)
+    expect("")
+    tick(62500)
+    checkGrid(7, 4)
+    messages = {}
+    double() -- Freeze the Control where the last spring frame put it.
+    tick(125000) -- The queued timer must not resume the return.
+    assert(colorAt(0) == 0x141414 and colorAt(42) == 0xffffff and not pending)
+    expect("")
+    double()
+    tick(125000)
+    checkGrid(4, 4)
+  `, true);
+});
+
+test('configured spring duration returns a mixed joystick to 63 and zero', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'joystick-spring-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'config.json');
+  await writeFile(path, JSON.stringify({ returnMs: 600, axisMode: { x: 'centered' }, left: { cc: 16 } }));
+  await play(await buildArtifacts('joystick-xy', path), `
+    startProfile()
+    self:touch_cb(0, 4, 512, 512)
+    self:touch_cb(0, 1, 0, 1023)
+    self:touch_cb(0, 3, 0, 1023)
+    tick(300000)
+    checkGrid(1, 7)
+    messages = {}
+    tick(300000)
+    checkGrid(4, 4)
+    expect("1/16:63,1/19:0,1/17:0")
+    assert(not pending)
+  `, true);
 });

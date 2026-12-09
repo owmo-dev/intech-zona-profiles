@@ -22,7 +22,9 @@ const privateGlobals = new Map(Object.entries({
   XYA: 'Za', XYB: 'Zb', XYLatch: 'Zl', XYLift: 'Zu', XYMove: 'Zm',
   XYPick: 'Zk', XYPhase: 'Zt', XYWhite: 'Zw', XYMode: 'Zh', XYPaint: 'Zp',
   XYLinked: 'Zj', XYMerge: 'Zg', XYSync: 'Zs', XYTap: 'Zq',
-  XYWave: 'Zf', XYLayers: 'Zo', XYWake: 'Zn'
+  XYWave: 'Zf', XYLayers: 'Zo', XYWake: 'Zn',
+  JoyDraw: 'Jd', JoyTap: 'Ja', JoyTouch: 'Jh', JoyReturn: 'Jr', JoyMove: 'Jm', JoyLatch: 'Jl',
+  JoyX: 'Jx', JoyY: 'Jy', JoyFromX: 'Ju', JoyFromY: 'Jv', JoyFactory: 'Jf', JoySenders: 'Js'
 }));
 const packedGlobals = new Set(privateGlobals.values());
 // Dual XY reserves these named table keys for its voice records across events.
@@ -192,6 +194,9 @@ async function joystickXY(dir, settings) {
     modes.has('split') ? read(dir + 'split.lua') : '',
     modes.has('centered') ? read(dir + 'centered.lua') : ''
   ]);
+  const [touch, mode, gesture, spring] = await Promise.all(
+    ['touch', 'mode', 'gesture', 'spring'].map(name => read(dir + name + '.lua'))
+  );
   function sender(axis, first, second) {
     const a = settings[first], b = settings[second];
     const output = ({ channel, cc }) => `output(${channel - 1}, ${cc})`;
@@ -201,7 +206,7 @@ async function joystickXY(dir, settings) {
     }
     return `centered(${output(a)})`;
   }
-  function guides(geometry) {
+  function guides(geometry, border = '') {
     // Each ramp runs from 0 (orange) to 24 (cyan). The crossing is painted separately.
     const ramp = (axis, offset) => axisMode[axis] === 'split'
       ? `abs(${offset}) * ${geometry.splitStep}`
@@ -213,7 +218,8 @@ async function joystickXY(dir, settings) {
     const midpoint = orange.map((value, i) => Math.round((value + cyan[i]) / 2));
     const crossing = modes.has('split') ? orange : midpoint;
     const terms = {
-      ...geometry, X_RAMP: ramp('x', 'dx'), Y_RAMP: ramp('y', 'dy'),
+      ...geometry, LATCH_BORDER: border, X_RAMP: ramp('x', 'dx'), Y_RAMP: ramp('y', 'dy'),
+      LATCH_MID_COLOR: border ? 'led_color_mid(address, 1, 20, 20, 20)' : '',
       CROSS_RGB: crossing.join(', '),
       ORANGE_R: orange[0], ORANGE_G: orange[1], CYAN_G: cyan[1], CYAN_B: cyan[2]
     };
@@ -224,14 +230,23 @@ async function joystickXY(dir, settings) {
   ${centered}
   return ${sender('x', 'right', 'left')}, ${sender('y', 'up', 'down')}
 end`;
-  const setup = `${guides({ SIDE: 9, MIDDLE: 4, LAST_CELL: 80, CENTRE_CELL: 40, centeredStep: 3, splitStep: 6, LED_CELL: 'index' })}
-    ${senders}
-    self:touch_x_min(0) self:touch_y_min(0) self:touch_x_max(1023) self:touch_y_max(1023)
-    self:tim()
-    self.touch_cb = self.joystickControl(0, 0, 9, draw, makeSenders)`;
-  // Timer installs the factory on this element; no timer is scheduled.
-  const timer = `self.joystickControl = (function() ${control} end)()`;
-  const scripts = new Map([['0/6', packEvent(timer)], ['0/0', packEvent(setup)]]);
+  const surface = { SIDE: 9, MIDDLE: 4, LAST_CELL: 80, CENTRE_CELL: 40, centeredStep: 3, splitStep: 6, LED_CELL: 'index' };
+  const border = `if latch and outline == 0 and col ~= 4 and row ~= 4 and
+    (col == 0 or col == 8 or row == 0 or row == 8) then outline = 128 end`;
+  const ranges = `self:touch_x_min(0) self:touch_y_min(0) self:touch_x_max(1023) self:touch_y_max(1023)`;
+  const factory = handler => control.replace('MOVE_HANDLER', handler);
+  const scripts = new Map([
+    ['0/0', packEvent(`${guides(surface, border)} ${ranges} JoyDraw = draw JoyMove = JoyFactory(0, 0, 9, draw, JoySenders) self.touch_cb = JoyTouch`)],
+    ['0/6', packEvent(spring.replaceAll('RETURN_US', String(settings.returnMs * 1000)))],
+    ['255/0', packEvent(`self:tim() ${mode.replaceAll('RETURN_MS', String(settings.returnMs))}`)],
+    ['255/4', packEvent(`${gesture} ${senders} JoySenders = makeSenders`)],
+    ['255/6', packEvent(`${factory('move')} JoyFactory = control`)]
+  ]);
+  // The standalone touch preset preserves its touch-and-hold behavior without
+  // replacing system events on the host page.
+  const presetSetup = packEvent(`${guides(surface)} ${ranges} ${senders} self:tim()
+    self.touch_cb = self.joystickControl(0, 0, 9, draw, makeSenders)`);
+  const presetTimer = packEvent(`${touch} ${factory('touch(move)')} self.joystickControl = control`);
   const library = GridScript.compressScript(withoutComments(
     `local function display(left, top, size)
   local middle = size // 2
@@ -239,10 +254,11 @@ end`;
   return draw
 end
 ${senders}
-local control = (function() ${control} end)()
+${touch}
+${factory('move')}
 ${install}`
   )) + '\n';
-  return { scripts, library };
+  return { scripts, library, presetSetup, presetTimer };
 }
 
 export async function buildArtifacts(profileName, configPath) {
@@ -250,7 +266,7 @@ export async function buildArtifacts(profileName, configPath) {
   const dir = 'src/' + profileName + '/';
   const [meta, settings] = await Promise.all([json(dir + 'profile.json'), readSettings(dir, configPath)]);
   await initLuaFormatter();
-  const { scripts, library } = await (profileName === 'dual-xy' ? dualXY : joystickXY)(dir, settings);
+  const { scripts, library, presetSetup, presetTimer } = await (profileName === 'dual-xy' ? dualXY : joystickXY)(dir, settings);
   const configs = [];
   grid.get_module_element_list('ZONA').forEach((type, controlElementNumber) => {
     if (!type) return;
@@ -270,9 +286,12 @@ export async function buildArtifacts(profileName, configPath) {
     configType: 'profile', configs, files: [], virtualPath: ''
   };
   if (!library) return { profile };
+  if ([presetSetup, presetTimer].some(script => script.length >= grid.getProperty('CONFIG_LENGTH'))) {
+    throw new Error('Standalone touch preset exceeds the event limit: ' + [presetSetup.length, presetTimer.length]);
+  }
   const preset = {
-    ...profile, id: '3bd9a26c-4013-4e0a-9826-ae3111d7d1f9', type: 'touch', configType: 'preset',
-    configs: configs.find(row => row.controlElementNumber === 0)
+    ...profile, description: 'A standalone touch-and-hold MIDI joystick.', id: '3bd9a26c-4013-4e0a-9826-ae3111d7d1f9', type: 'touch', configType: 'preset',
+    configs: { controlElementNumber: 0, events: [{ event: 0, config: presetSetup }, { event: 6, config: presetTimer }] }
   };
   return { profile, preset, library };
 }

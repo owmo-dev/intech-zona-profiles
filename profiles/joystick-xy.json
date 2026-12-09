@@ -1,7 +1,7 @@
 {
   "id": "99af70c0-01d4-4b70-8ce4-a1a21d8ec483",
   "name": "Joystick XY",
-  "description": "A MIDI joystick with split or centered axes. Release to hold its position.",
+  "description": "A MIDI joystick with split or centered axes. Release to spring back to centre, or latch the Control in place.",
   "createdAt": "2026-12-08T00:00:00.000Z",
   "modifiedAt": "2026-12-08T00:00:00.000Z",
   "type": "ZONA",
@@ -17,11 +17,11 @@
       "events": [
         {
           "event": 0,
-          "config": "--[[@cb]]local z=math.abs local s={}local o,n local function c(x,y)if x==o and y==n then return end for q=0,80 do local C,B=q%9,q//9 local p=math.max(z(C-x),z(B-y))==1 and 255 or 0 if s[q]~=p then local t=glag(0,q)if not s[q]then local A,w=C-4,4-B local u=w==0 and z(A)*6 or A==0 and z(w)*6 local r,g,b=0,0,0 if q==40 then r,g,b=51,23,0 elseif u then local v=24-u r=(51*v+12)//24 g=(23*v+37*u+12)//24 b=(51*u+12)//24 end gln(t,1,r,g,b)glx(t,1,255,255,255)glpfs(t,1,0,0,0)end glp(t,1,p)s[q]=p end end o,n=x,y end c(4,4)local function a(d)local function e(k,l)return function(m,h,f)local j,i=k,l if m then j,i=l,k end j(0,f)i(h,f)end end return e(d(0,16),d(0,18)),e(d(0,17),d(0,19))end self:txmi(0)self:tymi(0)self:txma(1023)self:tyma(1023)self:tim()self.touch_cb=self.joystickControl(0,0,9,c,a)"
+          "config": "--[[@cb]]local o=math.abs local j={}local f,e,d local function a(x,y,c)if x==f and y==e and c==d then return end for i=0,80 do local s,q=i%9,i//9 local h=math.max(o(s-x),o(q-y))==1 and 255 or 0 if c and h==0 and s~=4 and q~=4 and(s==0 or s==8 or q==0 or q==8)then h=128 end if j[i]~=h then local k=glag(0,i)if not j[i]then local p,n=s-4,4-q local l=n==0 and o(p)*6 or p==0 and o(n)*6 local r,g,b=0,0,0 if i==40 then r,g,b=51,23,0 elseif l then local m=24-l r=(51*m+12)//24 g=(23*m+37*l+12)//24 b=(51*l+12)//24 end gln(k,1,r,g,b)gld(k,1,20,20,20)glx(k,1,255,255,255)glpfs(k,1,0,0,0)end glp(k,1,h)j[i]=h end end f,e,d=x,y,c end a(4,4)self:txmi(0)self:tymi(0)self:txma(1023)self:tyma(1023)Jd=a Jm=Jf(0,0,9,a,Js)self.touch_cb=Jh"
         },
         {
           "event": 6,
-          "config": "--[[@cb]]self.joystickControl=(function()return function(F,D,O,e,w)local function E(K)local M=(K*1024+8)//9 local N=((K+O)*1024+8)//9-1 local L=N-M return function(G)local H=math.max(M,math.min(N,G))local I=((H-M)*508+L)//(2*L)-127 local n=math.abs(I)local J=math.floor((n*n/(127-n*(127-n)/63.5)+0.5)*math.min(1,n*n/1024))return(H*9)//1024-K,J,I>0,H==G end end local u,t=E(F),E(D)local function v(C,B)local A=0 return function(z,h)if h or z~=A then gms(C,176,B,z)end A=z end end local o,k=w(v)local a,g return function(_,q,b,x,y)local p=not a and(b==4 or b==9)if not p and q~=a then return end if p or b==1 then local d,l,m,s=u(x)local c,i,j,r=t(y)if p then if not(s and r)then return end a=q end local f=l==0 and i==0 local h=p or(f and not g)o(m,l,h)k(not j,i,h)g=f e(d,c)end if b==3 or b>=5 then a=nil end end end end)()"
+          "config": "--[[@cb]]if not Jr then return end local a=(gmicros()-Jr)& 0x7fffffff local t=math.min(1,a/125000)Jx=math.floor(Ju+(512-Ju)*t*t+0.5)Jy=math.floor(Jv+(512-Jv)*t*t+0.5)Jm(Jx,Jy)if t<1 then gtt(0,math.min(15,(125000-a+999)//1000))else Jr=nil end"
         }
       ]
     },
@@ -30,15 +30,15 @@
       "events": [
         {
           "event": 0,
-          "config": "--[[@cb]]--[[page init]]"
+          "config": "--[[@cb]]self:tim()Ja,Jr,Jl=nil self:map()local b,e,d local function g(o,p)return function(n)if n==o then return p end if n<o then return n*p//o end return p+(n-o)*(1023-p)//(1023-o)end end Jx,Jy=512,512 local function m(n)return n*9//1024 end local function a()if Jx~=512 or Jy~=512 then Jr=gmicros()Ju,Jv=Jx,Jy gtt(0,math.min(15,125))end end function Jh(_,h,f,x,y)local l=f==4 or f==9 local c=f==3 or f>=5 if h~=b then local j,i=m(Jx),m(Jy)local k=math.abs(m(x)-j)<=1 and math.abs(m(y)-i)<=1 if b or not l or not k then if Ja(h,l,c,x,y,k)then Jl=not Jl Jd(j,i,Jl)if Jl then Jr=nil elseif not b then a()end end return end b,Jr=h,nil e,d=g(x,Jx),g(y,Jy)Jm(Jx,Jy,true,Jl)elseif f==1 then Jx,Jy=e(x),d(y)Jm(Jx,Jy,false,Jl)end if c then b=nil if not Jl then a()end end end"
         },
         {
           "event": 4,
-          "config": "--[[@cb]]gpl(gpn())"
+          "config": "--[[@cb]]if Ja then gpl(gpn())return end local f,m={}local function p(s,x,y)return(x-s[1])^ 2+(y-s[2])^ 2<=96 ^ 2 end function Ja(n,q,o,x,y,r)local k=f[n]if r then f[n]=nil return end if not q and not k then return end local l=gmicros()if q and not k then k={x,y,l}if m and p(m,x,y)then k[4],m=m[3],nil end f[n]=k end if((l-k[3])& 0x7fffffff)>220000 or not p(k,x,y)then f[n]=nil elseif o then f[n]=nil if k[4]and((l-k[4])& 0x7fffffff)<=350000 then return true end k[3],m=l,k end end local function a(b)local function c(h,i)return function(j,e,d)local g,f=h,i if j then g,f=i,h end g(0,d)f(e,d)end end return c(b(0,16),b(0,18)),c(b(0,17),b(0,19))end Js=a"
         },
         {
           "event": 6,
-          "config": "--[[@cb]]print(\"tick\")"
+          "config": "--[[@cb]]local function a(F,D,O,f,w)local function E(K)local M=(K*1024+8)//9 local N=((K+O)*1024+8)//9-1 local L=N-M return function(G)local H=math.max(M,math.min(N,G))local I=((H-M)*508+L)//(2*L)-127 local n=math.abs(I)local J=math.floor((n*n/(127-n*(127-n)/63.5)+0.5)*math.min(1,n*n/1024))return(H*9)//1024-K,J,I>0,H==G end end local u,t=E(F),E(D)local function v(C,B)local A=0 return function(z,i)if i or z~=A then gms(C,176,B,z)end A=z end end local p,l=w(v)local h local function b(x,y,q,c)local e,m,o,s=u(x)local d,j,k,r=t(y)if q and not(s and r)then return end local g=m==0 and j==0 local i=q or(g and not h)p(o,m,i)l(not k,j,i)h=g f(e,d,c)return true end return b end Jf=a"
         }
       ]
     }

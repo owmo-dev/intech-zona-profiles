@@ -1,7 +1,7 @@
 {
   "id": "3bd9a26c-4013-4e0a-9826-ae3111d7d1f9",
   "name": "Joystick XY",
-  "description": "A MIDI joystick with split or centered axes. Release to hold its position.",
+  "description": "A standalone touch-and-hold MIDI joystick.",
   "createdAt": "2026-12-08T00:00:00.000Z",
   "modifiedAt": "2026-12-08T00:00:00.000Z",
   "type": "touch",
@@ -16,11 +16,11 @@
     "events": [
       {
         "event": 0,
-        "config": "--[[@cb]]local z=math.abs local s={}local o,n local function c(x,y)if x==o and y==n then return end for q=0,80 do local C,B=q%9,q//9 local p=math.max(z(C-x),z(B-y))==1 and 255 or 0 if s[q]~=p then local t=glag(0,q)if not s[q]then local A,w=C-4,4-B local u=w==0 and z(A)*6 or A==0 and z(w)*6 local r,g,b=0,0,0 if q==40 then r,g,b=51,23,0 elseif u then local v=24-u r=(51*v+12)//24 g=(23*v+37*u+12)//24 b=(51*u+12)//24 end gln(t,1,r,g,b)glx(t,1,255,255,255)glpfs(t,1,0,0,0)end glp(t,1,p)s[q]=p end end o,n=x,y end c(4,4)local function a(d)local function e(k,l)return function(m,h,f)local j,i=k,l if m then j,i=l,k end j(0,f)i(h,f)end end return e(d(0,16),d(0,18)),e(d(0,17),d(0,19))end self:txmi(0)self:tymi(0)self:txma(1023)self:tyma(1023)self:tim()self.touch_cb=self.joystickControl(0,0,9,c,a)"
+        "config": "--[[@cb]]local B=math.abs local u={}local q,p,o local function c(x,y,n)if x==q and y==p and n==o then return end for t=0,80 do local E,D=t%9,t//9 local s=math.max(B(E-x),B(D-y))==1 and 255 or 0 if u[t]~=s then local v=glag(0,t)if not u[t]then local C,A=E-4,4-D local w=A==0 and B(C)*6 or C==0 and B(A)*6 local r,g,b=0,0,0 if t==40 then r,g,b=51,23,0 elseif w then local z=24-w r=(51*z+12)//24 g=(23*z+37*w+12)//24 b=(51*w+12)//24 end gln(v,1,r,g,b)glx(v,1,255,255,255)glpfs(v,1,0,0,0)end glp(v,1,s)u[t]=s end end q,p,o=x,y,n end c(4,4)self:txmi(0)self:tymi(0)self:txma(1023)self:tyma(1023)local function a(d)local function e(k,l)return function(m,h,f)local j,i=k,l if m then j,i=l,k end j(0,f)i(h,f)end end return e(d(0,16),d(0,18)),e(d(0,17),d(0,19))end self:tim()self.touch_cb=self.joystickControl(0,0,9,c,a)"
       },
       {
         "event": 6,
-        "config": "--[[@cb]]self.joystickControl=(function()return function(F,D,O,e,w)local function E(K)local M=(K*1024+8)//9 local N=((K+O)*1024+8)//9-1 local L=N-M return function(G)local H=math.max(M,math.min(N,G))local I=((H-M)*508+L)//(2*L)-127 local n=math.abs(I)local J=math.floor((n*n/(127-n*(127-n)/63.5)+0.5)*math.min(1,n*n/1024))return(H*9)//1024-K,J,I>0,H==G end end local u,t=E(F),E(D)local function v(C,B)local A=0 return function(z,h)if h or z~=A then gms(C,176,B,z)end A=z end end local o,k=w(v)local a,g return function(_,q,b,x,y)local p=not a and(b==4 or b==9)if not p and q~=a then return end if p or b==1 then local d,l,m,s=u(x)local c,i,j,r=t(y)if p then if not(s and r)then return end a=q end local f=l==0 and i==0 local h=p or(f and not g)o(m,l,h)k(not j,i,h)g=f e(d,c)end if b==3 or b>=5 then a=nil end end end end)()"
+        "config": "--[[@cb]]local function c(b)local Q return function(_,S,R,x,y)if not Q and(R==4 or R==9)then Q=b(x,y,true)and R==4 and S elseif S==Q then if R==1 then b(x,y)elseif R==3 or R>=5 then Q=nil end end end end local function a(G,E,P,g,z)local function F(L)local N=(L*1024+8)//9 local O=((L+P)*1024+8)//9-1 local M=O-N return function(H)local I=math.max(N,math.min(O,H))local J=((I-N)*508+M)//(2*M)-127 local n=math.abs(J)local K=math.floor((n*n/(127-n*(127-n)/63.5)+0.5)*math.min(1,n*n/1024))return(I*9)//1024-L,K,J>0,I==H end end local v,u=F(G),F(E)local function w(D,C)local B=0 return function(A,j)if j or A~=B then gms(D,176,C,A)end B=A end end local q,m=z(w)local i local function b(x,y,r,d)local f,o,p,t=v(x)local e,k,l,s=u(y)if r and not(t and s)then return end local h=o==0 and k==0 local j=r or(h and not i)q(p,o,j)m(not l,k,j)i=h g(f,e,d)return true end return c(b)end self.joystickControl=a"
       }
     ]
   },
