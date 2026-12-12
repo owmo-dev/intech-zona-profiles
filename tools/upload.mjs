@@ -1,18 +1,17 @@
-import { parseArgs } from 'node:util';
+import { profileArgs } from './profile-args.mjs';
 import { SerialPort } from 'serialport';
 import { Device, findPort } from './device.mjs';
 import { buildProfile } from './build-profile.mjs';
 
 async function main() {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
-    options: { config: { type: 'string' }, slot: { type: 'string' }, port: { type: 'string' }, slots: { type: 'boolean' } }
+  const { values, positionals, programChanges } = profileArgs({
+    slot: { type: 'string' }, port: { type: 'string' }, slots: { type: 'boolean' }
   });
-  if (values.slots ? positionals.length || values.slot !== undefined || values.config !== undefined :
+  if (values.slots ? positionals.length || values.slot !== undefined || values.config !== undefined || programChanges !== undefined :
     positionals.length !== 1 || !/^[1-4]$/.test(values.slot ?? '')) {
-    throw new Error('Use npm run upload -- <profile> --slot <1-4> [--config <path>], or npm run slots. Optional: --port <path>.');
+    throw new Error('Use npm run upload -- <profile> --slot <1-4> [--config <path>] [--program-changes [path]], or npm run slots. Optional: --port <path>.');
   }
-  const profile = values.slots ? null : await buildProfile(positionals[0], values.config);
+  const profile = values.slots ? null : await buildProfile(positionals[0], values.config, programChanges);
   const path = await findPort(values.port);
   const port = new SerialPort({ path, baudRate: 2_000_000, autoOpen: false });
   const device = new Device(port);
