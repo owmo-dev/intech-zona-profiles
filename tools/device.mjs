@@ -1,6 +1,7 @@
 import { EventEmitter, on } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SerialPort } from 'serialport';
+import { installPageFile, luaRequest } from './page-file.mjs';
 import { grid } from '@intechstudio/grid-protocol';
 
 const broadcast = { DX: -127, DY: -127 };
@@ -65,7 +66,7 @@ export class Device extends EventEmitter {
 
   async exchange(name, instruction, fields, address, accept, timeout = 2000) {
     if (this.failure) throw this.failure;
-    const packet = grid.encode_packet({ class_name: name, class_instr: instruction, class_parameters: fields, brc_parameters: address });
+    const packet = name === 'EVALUATE' ? luaRequest(fields.script, address) : grid.encode_packet({ class_name: name, class_instr: instruction, class_parameters: fields, brc_parameters: address });
     const replies = on(this, 'reply', { signal: AbortSignal.timeout(timeout), close: ['disconnect'] });
     try {
       await new Promise((resolve, reject) => this.port.write(Buffer.from([...packet.serial, 10]), error => error ? reject(error) : resolve()));
@@ -75,7 +76,7 @@ export class Device extends EventEmitter {
             msg.brc_parameters.SY !== (this.peer?.DY ?? address.DY)) continue;
         const fields = msg.class_parameters;
         if (msg.class_instr === 'NACKNOWLEDGE' && fields.LASTHEADER === packet.id) throw new Error(name + ' rejected by device');
-        if (accept(msg.class_instr, fields, packet.id)) return fields;
+        if (accept(msg.class_instr, fields, packet.id)) return name === 'EVALUATE' ? msg : fields;
       }
       throw this.failure ?? new Error('Port closed');
     } catch (error) {
@@ -84,6 +85,16 @@ export class Device extends EventEmitter {
     } finally {
       await replies.return();
     }
+  }
+
+  async evaluateBoolean(script) {
+    const msg = await this.exchange('EVALUATE', 'EXECUTE', { script }, this.peer,
+      (instr, fields, id) => instr === 'REPORT' && fields.LASTHEADER === id);
+    // One result, Lua boolean (01), two ASCII hex digits: ff or 00.
+    const result = Buffer.from(msg.raw).subarray(6).toString('ascii');
+    if (result === '01010002ff') return true;
+    if (result === '0101000200') return false;
+    throw new Error('Expected a boolean from the ZONA file operation');
   }
 
   async inspect() {
@@ -114,7 +125,8 @@ export class Device extends EventEmitter {
   async install(profile, slot, count) {
     if (!Number.isInteger(slot) || slot < 1 || slot > count) throw new Error('Slot must be between 1 and ' + count);
     const page = slot - 1;
-    const rows = [[255, 6], [255, 0], [255, 4], [0, 6], [0, 0]].map(([element, event]) => {
+    // Setup runs on CONFIG execute. Install the events it calls first.
+    const rows = [[255, 6], [255, 4], [0, 6], [255, 0], [0, 0]].map(([element, event]) => {
       const entry = profile.configs.find(c => c.controlElementNumber === element).events.find(e => e.event === event);
       return { key: { ...configVersion, PAGENUMBER: page, ELEMENTNUMBER: element, EVENTTYPE: event }, config: entry.config };
     });
@@ -135,6 +147,12 @@ export class Device extends EventEmitter {
     // PAGEACTIVE changes at the start of a load. An event read confirms the page is ready.
     await readWhenReady(() => fetch(rows[0]));
     try {
+      for (const file of profile.files ?? []) {
+        await installPageFile(page, file, script => {
+          this.assertPage(page);
+          return this.evaluateBoolean(script);
+        });
+      }
       for (const { key, config } of rows) {
         this.assertPage(page);
         await this.exchange('CONFIG', 'EXECUTE', { ...key, ACTIONLENGTH: config.length, ACTIONSTRING: config }, this.peer, ack);

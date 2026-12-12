@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { parseArgs } from 'node:util';
+import { createHash } from 'node:crypto';
+import { profileArgs } from './profile-args.mjs';
 import { pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
 import luaparse from 'luaparse';
@@ -133,23 +134,29 @@ function overlay(defaults, overrides) {
   return settings;
 }
 
-async function readSettings(dir, configPath) {
-  const [defaults, schema] = await Promise.all([json(dir + 'defaults.json'), json(dir + 'config.schema.json')]);
-  const ajv = new Ajv({ ownProperties: true });
-  const validate = ajv.compile(schema);
-  function check(value, label) {
+function settingsValidator(schema) {
+  const validate = new Ajv({ ownProperties: true }).compile(schema);
+  return (value, label) => {
     if (validate(value)) return;
     const error = validate.errors[0];
     throw new Error(label + (error.instancePath || '') + ': ' + error.message +
       (error.params.additionalProperty ? ' (' + error.params.additionalProperty + ')' : ''));
-  }
+  };
+}
+
+async function readConfig(path) {
+  const text = await readFile(path, 'utf8');
+  try { return JSON.parse(text); }
+  catch (error) { throw new Error(path + ': ' + error.message); }
+}
+
+async function readSettings(dir, configPath) {
+  const [defaults, schema] = await Promise.all([json(dir + 'defaults.json'), json(dir + 'config.schema.json')]);
+  const check = settingsValidator(schema);
   check(defaults, 'Factory settings');
   let settings = defaults;
   if (configPath !== undefined) {
-    const data = await readFile(configPath, 'utf8');
-    let overrides;
-    try { overrides = JSON.parse(data); }
-    catch (error) { throw new Error(configPath + ': ' + error.message); }
+    const overrides = await readConfig(configPath);
     check(overrides, String(configPath));
     settings = overlay(defaults, overrides);
   }
@@ -279,12 +286,37 @@ ${install}`
   return { scripts, library, presetSetup, presetTimer };
 }
 
-export async function buildArtifacts(profileName, configPath) {
+async function addProgramChanges(scripts, option) {
+  const settings = option === true ? {} : await readConfig(option);
+  const schema = await json('src/program-changes/config.schema.json');
+  settingsValidator(schema)(settings, String(option));
+  const routes = [];
+  for (const slot of [1, 2, 3, 4]) {
+    const { channel = settings.channel ?? 1, bank = settings.bank ?? 0, pc = slot } = settings.slots?.[slot] ?? {};
+    // Store the channel, 14-bit bank and 7-bit program as one exact Lua integer.
+    const key = ((channel - 1) * 16384 + bank) * 128 + pc - 1;
+    if (routes.includes(key)) throw new Error(option + ': slots ' + (routes.indexOf(key) + 1) + ' and ' + slot + ' have the same MIDI cue');
+    routes.push(key);
+  }
+  const source = withoutComments(await read('src/program-changes/handler.lua'));
+  const content = GridScript.compressScript(source);
+  const hash = createHash('sha256').update(content).digest('hex').slice(0, 12);
+  const name = 'zpc_' + hash;
+  const args = '(self,{' + routes.join(',') + '})';
+  const setup = scripts.get('255/0') + " require('/0'..gpc()..'/" + name + "')" + args;
+  scripts.set('255/0', setup);
+  // The same listener can be pasted into a third-party page without a file dependency.
+  const snippet = GridScript.compressScript(source.replace(/^\s*return function/, 'local function install') + ' install' + args);
+  return { file: { name: name + '.lua', content }, snippet };
+}
+
+export async function buildArtifacts(profileName, configPath, programChanges) {
   if (!['dual-xy', 'joystick-xy'].includes(profileName)) throw new Error('Unknown profile: ' + profileName);
   const dir = 'src/' + profileName + '/';
   const [meta, settings] = await Promise.all([json(dir + 'profile.json'), readSettings(dir, configPath)]);
   await initLuaFormatter();
   const { scripts, library, presetSetup, presetTimer } = await (profileName === 'dual-xy' ? dualXY : joystickXY)(dir, settings);
+  const addon = programChanges === undefined ? null : await addProgramChanges(scripts, programChanges);
   const configs = [];
   grid.get_module_element_list('ZONA').forEach((type, controlElementNumber) => {
     if (!type) return;
@@ -303,34 +335,49 @@ export async function buildArtifacts(profileName, configPath) {
     ...meta, type: 'ZONA', version: { major: '1', minor: '7', patch: '3' },
     configType: 'profile', configs, files: [], virtualPath: ''
   };
-  if (!library) return { profile };
+  const result = { profile };
+  if (addon) {
+    // Editor identifies profiles by ID. Importing an enhanced build must
+    // not replace the stock entry in the user's library.
+    const variantIds = {
+      'dual-xy': 'e056fa8a-6fc4-4cd4-a665-8bb74ff653d6',
+      'joystick-xy': '3d3ee17c-a11f-4830-9311-af77305edcd8'
+    };
+    profile.id = variantIds[profileName];
+    profile.name += ' + Program Changes';
+    profile.files.push(addon.file);
+    result.programChangeSnippet = addon.snippet;
+  }
+  if (!library) return result;
   if ([presetSetup, presetTimer].some(script => script.length >= grid.getProperty('CONFIG_LENGTH'))) {
     throw new Error('Standalone touch preset exceeds the event limit: ' + [presetSetup.length, presetTimer.length]);
   }
   const preset = {
-    ...profile, description: 'A standalone touch-and-hold MIDI joystick.', id: '3bd9a26c-4013-4e0a-9826-ae3111d7d1f9', type: 'touch', configType: 'preset',
+    ...profile, name: meta.name, files: [], description: 'A standalone touch-and-hold MIDI joystick.', id: '3bd9a26c-4013-4e0a-9826-ae3111d7d1f9', type: 'touch', configType: 'preset',
     configs: { controlElementNumber: 0, events: [{ event: 0, config: presetSetup }, { event: 6, config: presetTimer }] }
   };
-  return { profile, preset, library };
+  return { ...result, preset, library };
 }
 
-export async function buildProfile(profileName, configPath) {
-  return (await buildArtifacts(profileName, configPath)).profile;
+export async function buildProfile(profileName, configPath, programChanges) {
+  return (await buildArtifacts(profileName, configPath, programChanges)).profile;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { config: { type: 'string' } } });
-  if (positionals.length > 1) throw new Error('Use npm run build -- [profile] [--config <path>]');
+  const { values, positionals, programChanges } = profileArgs({});
+  if (positionals.length > 1) throw new Error('Use npm run build -- [profile] [--config <path>] [--program-changes [path]]');
   const profileName = positionals[0] ?? 'dual-xy';
-  const { profile, preset, library } = await buildArtifacts(profileName, values.config);
-  const custom = values.config !== undefined;
+  const { profile, preset, library, programChangeSnippet } = await buildArtifacts(profileName, values.config, programChanges);
+  const custom = values.config !== undefined || programChanges !== undefined;
   const outputs = [[(custom ? 'build/' : 'profiles/') + profileName + '.json', JSON.stringify(profile, null, 2) + '\n']];
+  if (programChangeSnippet) outputs.push(['build/program-changes.lua', programChangeSnippet + '\n']);
   if (preset) {
     const folder = custom ? 'build/' : 'presets/';
     outputs.push([folder + profileName + '.preset.json', JSON.stringify(preset, null, 2) + '\n'],
       [folder + 'joystick_xy.lua', library]);
   }
-  if (custom && outputs.some(([path]) => pathToFileURL(values.config).href === new URL(path, root).href)) {
+  const inputs = [values.config, programChanges].filter(value => typeof value === 'string').map(path => pathToFileURL(path).href);
+  if (outputs.some(([path]) => inputs.includes(new URL(path, root).href))) {
     throw new Error('The config path must differ from the build output');
   }
   for (const [path, content] of outputs) {

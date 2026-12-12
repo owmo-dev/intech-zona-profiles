@@ -104,3 +104,20 @@ test('an acknowledged but unregistered Lua event is not stored to flash', async 
   await assert.rejects(device.install(profile, 4, 4), /Loaded event differs: 0\/6/);
   assert.equal(port.flash[3], 'old 4');
 });
+
+test('failed page-file readback aborts before event or flash writes', async () => {
+  const { buildProfile } = await import('../tools/build-profile.mjs');
+  const enhanced = await buildProfile('dual-xy', undefined, true);
+  const { device, port } = connected();
+  const operations = [];
+  device.evaluateBoolean = async script => {
+    operations.push(script);
+    if (script.includes('local ok=f:read(')) return false;
+    return !script.includes('if f then f:close() return true');
+  };
+  await assert.rejects(device.install(enhanced, 2, 4), /File readback differs/);
+  assert.match(operations.at(-1), /os.remove\("\/01\/zpc_.*\.tmp"\)/);
+  assert.ok(!operations.some(s => s.includes('os.rename')));
+  assert.equal(port.ram.size, 0);
+  assert.deepEqual(port.flash, ['old 1', 'old 2', 'old 3', 'old 4']);
+});

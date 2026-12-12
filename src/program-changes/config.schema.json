@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "channel": { "$ref": "#/definitions/channel" },
+    "bank": { "$ref": "#/definitions/bank" },
+    "slots": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[1-4]$": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "channel": { "$ref": "#/definitions/channel" },
+            "bank": { "$ref": "#/definitions/bank" },
+            "pc": { "type": "integer", "minimum": 1, "maximum": 128 }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "channel": { "type": "integer", "minimum": 1, "maximum": 16 },
+    "bank": { "type": "integer", "minimum": 0, "maximum": 16383 }
+  }
+}
