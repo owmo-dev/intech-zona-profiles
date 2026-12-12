@@ -292,9 +292,10 @@ async function addProgramChanges(scripts, option) {
   settingsValidator(schema)(settings, String(option));
   const routes = [];
   for (const slot of [1, 2, 3, 4]) {
-    const { channel = settings.channel ?? 1, bank = settings.bank ?? 0, pc = slot } = settings.slots?.[slot] ?? {};
-    // Store the channel, 14-bit bank and 7-bit program as one exact Lua integer.
-    const key = ((channel - 1) * 16384 + bank) * 128 + pc - 1;
+    const { channel = settings.channel ?? 1, bank = settings.bank ?? 0,
+      bankLsb = settings.bankLsb ?? 0, pc = slot } = settings.slots?.[slot] ?? {};
+    // Pack channel, Bank Select MSB/LSB and the unshifted program byte for the Lua listener.
+    const key = (((channel - 1) * 128 + bank) * 128 + bankLsb) * 128 + pc;
     if (routes.includes(key)) throw new Error(option + ': slots ' + (routes.indexOf(key) + 1) + ' and ' + slot + ' have the same MIDI cue');
     routes.push(key);
   }
