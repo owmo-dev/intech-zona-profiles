@@ -1,0 +1,48 @@
+{
+  "id": "682c3fb0-f99f-4e57-9b6a-7432db9c014b",
+  "name": "placeholder",
+  "description": "Shows the current slot number in white. Touching the pad does nothing.",
+  "createdAt": "2026-12-15T00:00:00.000Z",
+  "modifiedAt": "2026-12-15T00:00:00.000Z",
+  "type": "ZONA",
+  "version": {
+    "major": "1",
+    "minor": "7",
+    "patch": "3"
+  },
+  "configType": "profile",
+  "configs": [
+    {
+      "controlElementNumber": 0,
+      "events": [
+        {
+          "event": 0,
+          "config": "--[[@cb]]self.touch_cb=function()end local h={{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},}local g=h[gpc()+1]for e=0,80 do local f=g[e//9]or 0 local d=(f &(64>>(e%9)))~=0 local b=glag(0,e)for a=0,2 do local c=a==1 and d and 255 or 0 gln(b,a,c,c,c)glpfs(b,a,0,0,0)end end"
+        },
+        {
+          "event": 6,
+          "config": "--[[@cb]]"
+        }
+      ]
+    },
+    {
+      "controlElementNumber": 255,
+      "events": [
+        {
+          "event": 0,
+          "config": "--[[@cb]]"
+        },
+        {
+          "event": 4,
+          "config": "--[[@cb]]gpl(gpn())"
+        },
+        {
+          "event": 6,
+          "config": "--[[@cb]]"
+        }
+      ]
+    }
+  ],
+  "files": [],
+  "virtualPath": ""
+}

@@ -6,19 +6,40 @@ A collection of custom profiles for the Intech Studio ZONA.
 
 **[Joystick XY](src/joystick-xy/README.md)** — An XY joystick with easy-to-center axes. Let it spring back or latch it in place. Use one MIDI CC per axis or a separate CC for each direction.
 
+**[placeholder](profiles/placeholder.json)** — Marks an unused slot with its number in white. The pad ignores touches and sends no MIDI.
+
 ## Install
 
 Install [Node.js](https://nodejs.org/en/download) 22 or later if needed, then run `npm ci` once from the repository root.
 
-Connect the ZONA via USB and close Grid Editor and HANGAR. Choose a profile (`dual-xy` or `joystick-xy`) and the slot you want to overwrite (1–4):
+Connect the ZONA via USB and close Grid Editor and HANGAR. Choose a profile (`dual-xy`, `joystick-xy`, or `placeholder`) and the slot you want to overwrite (1–4):
 
 ```sh
 npm run upload -- dual-xy --slot 3
 ```
 
+### Mark unused slots
+
+Install the same `placeholder` profile in each unused slot. It reads the slot
+number when the page loads and draws a centered 5×7 digit on the 9×9 grid.
+There are no `--config` settings. Press the side button to advance as usual.
+
+```sh
+npm run upload -- placeholder --slot 3
+npm run upload -- placeholder --slot 4
+```
+
+If you switch slots over MIDI, use the same [Program Change mapping](#optional-switch-zona-slots-with-midi-program-change)
+as your other profiles so you can switch back without pressing the button:
+
+```sh
+npm run upload -- placeholder --slot 3 --program-changes local/program-changes.json
+npm run upload -- placeholder --slot 4 --program-changes local/program-changes.json
+```
+
 ## Configurations
 
-See each profile’s **Configure** section for its settings and defaults. Keep your personal JSON files in `local/` at the repository root. Include only the settings you want to change.
+See each XY profile’s **Configure** section for its settings and defaults. Keep your personal JSON files in `local/` at the repository root. Include only the settings you want to change.
 
 For example, save this as `local/stage.json` to change Dual XY’s Control A color and horizontal CC:
 
@@ -113,8 +134,7 @@ firmware's 908-byte limit with the rest of that event. If the block won't fit,
 use File Manager to copy the generated profile's `files[0].content` into a
 file named `files[0].name` in the target page folder (`/00/` through `/03/`).
 Then paste only the trailing `require(...)(self,{...})` call from the generated
-profile's System Setup. The complete Dual XY and Joystick XY exports already
-include both pieces.
+profile's System Setup. All three enhanced profiles already include both pieces.
 
 HANGAR is the no-code editor; [export its surface to Grid Editor](https://hangar.intech.studio/guide/)
 to add Lua.

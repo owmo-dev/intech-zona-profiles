@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import fengari from 'fengari';
+import { runLua } from './run-lua.mjs';
 import { buildArtifacts } from '../tools/build-profile.mjs';
 import { profileArgs } from '../tools/profile-args.mjs';
 
@@ -11,16 +11,6 @@ async function localPath(t) {
   const dir = await mkdtemp(join(tmpdir(), 'zona-pc-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   return join(dir, 'program-changes.json');
-}
-
-function runLua(code) {
-  const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
-  const state = lauxlib.luaL_newstate();
-  try {
-    lualib.luaL_openlibs(state);
-    const status = lauxlib.luaL_dostring(state, to_luastring(code));
-    if (status !== lua.LUA_OK) assert.fail(to_jsstring(lua.lua_tostring(state, -1)));
-  } finally { lua.lua_close(state); }
 }
 
 test('explicit opt-in is independent of --config, --slot and argument order', () => {
@@ -37,14 +27,15 @@ test('explicit opt-in is independent of --config, --slot and argument order', ()
   assert.throws(() => profileArgs(opts, [...args, '--program-changes', '--program-changes']), /only once/);
 });
 
-test('both packed profiles load their page-local module; touch exports are unchanged', async () => {
-  for (const name of ['dual-xy', 'joystick-xy']) {
+test('all packed profiles load their page-local module; touch exports are unchanged', async () => {
+  for (const name of ['dual-xy', 'joystick-xy', 'placeholder']) {
     const stock = await buildArtifacts(name);
     const enhanced = await buildArtifacts(name, undefined, true);
     const { profile, programChangeSnippet } = enhanced;
     assert.notEqual(profile.id, stock.profile.id);
     assert.equal(stock.programChangeSnippet, undefined);
     assert.deepEqual(stock.profile.files, []);
+    assert.deepEqual(profile.configs[0], stock.profile.configs[0]);
     assert.deepEqual(enhanced.preset, stock.preset);
     assert.equal(enhanced.library, stock.library);
     const [file] = profile.files;

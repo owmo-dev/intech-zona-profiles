@@ -33,7 +33,7 @@ const voiceFields = new Map(Object.entries({
   pixels: 'p', ink: 'i', color: 'c', send: 's', draw: 'd', rawX: 'u', rawY: 'v',
   distance: 'k', x: 'x', y: 'y', radius: 'r', start: 't'
 }));
-const allowed = aliases('global', ['led_address_get', 'led_animation_phase_rate_type', 'led_color', 'led_color_min', 'led_color_mid', 'led_color_max', 'led_value', 'midi_send', 'timer_start', 'micros', 'page_load', 'page_next']);
+const allowed = aliases('global', ['led_address_get', 'led_animation_phase_rate_type', 'led_color', 'led_color_min', 'led_color_mid', 'led_color_max', 'led_value', 'midi_send', 'timer_start', 'micros', 'page_current', 'page_load', 'page_next']);
 for (const name of ['self', 'next', 'ipairs', 'math', ...privateGlobals.keys()]) allowed.add(name);
 const methods = aliases('touch', ['touch_x_min', 'touch_y_min', 'touch_x_max', 'touch_y_max']);
 
@@ -164,7 +164,8 @@ async function readSettings(dir, configPath) {
   return settings;
 }
 
-async function dualXY(dir, settings) {
+async function dualXY(dir, configPath) {
+  const settings = await readSettings(dir, configPath);
   const [systemSource, touchSource, systemTimer, touchTimer, utility] = await Promise.all(
     ['system-setup', 'touch-setup', 'system-timer', 'touch-timer', 'system-utility'].map(name => read(dir + name + '.lua'))
   );
@@ -211,7 +212,8 @@ async function dualXY(dir, settings) {
   return { scripts };
 }
 
-async function joystickXY(dir, settings) {
+async function joystickXY(dir, configPath) {
+  const settings = await readSettings(dir, configPath);
   const { axisMode } = settings;
   const modes = new Set(Object.values(axisMode));
   const [display, control, install, split, centered] = await Promise.all([
@@ -286,6 +288,17 @@ ${install}`
   return { scripts, library, presetSetup, presetTimer };
 }
 
+async function placeholder(dir, configPath) {
+  if (configPath !== undefined) throw new Error('placeholder has no --config settings');
+  // Override the factory touch drawing and timer debug prints, but keep side-button navigation.
+  const empty = packEvent('');
+  const scripts = new Map([
+    ['0/0', packEvent(await read(dir + 'touch-setup.lua'))],
+    ['0/6', empty], ['255/0', empty], ['255/6', empty]
+  ]);
+  return { scripts };
+}
+
 async function addProgramChanges(scripts, option) {
   const settings = option === true ? {} : await readConfig(option);
   const schema = await json('src/program-changes/config.schema.json');
@@ -317,12 +330,14 @@ async function addProgramChanges(scripts, option) {
   return { file: { name: name + '.lua', content }, snippet };
 }
 
+const builders = new Map([['dual-xy', dualXY], ['joystick-xy', joystickXY], ['placeholder', placeholder]]);
+
 export async function buildArtifacts(profileName, configPath, programChanges) {
-  if (!['dual-xy', 'joystick-xy'].includes(profileName)) throw new Error('Unknown profile: ' + profileName);
+  const build = builders.get(profileName);
+  if (!build) throw new Error('Unknown profile: ' + profileName);
   const dir = 'src/' + profileName + '/';
-  const [meta, settings] = await Promise.all([json(dir + 'profile.json'), readSettings(dir, configPath)]);
-  await initLuaFormatter();
-  const { scripts, library, presetSetup, presetTimer } = await (profileName === 'dual-xy' ? dualXY : joystickXY)(dir, settings);
+  const [meta] = await Promise.all([json(dir + 'profile.json'), initLuaFormatter()]);
+  const { scripts, library, presetSetup, presetTimer } = await build(dir, configPath);
   const addon = programChanges === undefined ? null : await addProgramChanges(scripts, programChanges);
   const configs = [];
   grid.get_module_element_list('ZONA').forEach((type, controlElementNumber) => {
@@ -348,7 +363,8 @@ export async function buildArtifacts(profileName, configPath, programChanges) {
     // not replace the stock entry in the user's library.
     const variantIds = {
       'dual-xy': 'e056fa8a-6fc4-4cd4-a665-8bb74ff653d6',
-      'joystick-xy': '3d3ee17c-a11f-4830-9311-af77305edcd8'
+      'joystick-xy': '3d3ee17c-a11f-4830-9311-af77305edcd8',
+      placeholder: '81f27b0c-d09c-428c-b5f3-b8bf1a0eef8e'
     };
     profile.id = variantIds[profileName];
     profile.name += ' + Program Changes';
