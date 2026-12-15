@@ -13,11 +13,13 @@ return function(system, routes)
     if command == 176 then
       if number == 0 then msb[ch] = value end
       if number == 32 then lsb[ch] = value end
-    elseif command == 192 and (msb[ch] or lsb[ch]) then
-      local bank = (msb[ch] or 0) * 128 + (lsb[ch] or 0)
-      local cue = (ch * 16384 + bank) * 128 + number
+    elseif command == 192 then
+      -- The first 2048 keys match channel and program alone. Explicit banks start at index 1.
+      local cue = ch * 128 + number
+      local bank = 1 + (msb[ch] or 0) * 128 + (lsb[ch] or 0)
+      local exact = (msb[ch] or lsb[ch]) and bank * 2048 + cue
       for slot, route in ipairs(routes) do
-        if cue == route and slot - 1 ~= page_current() then
+        if (route == cue or route == exact) and slot - 1 ~= page_current() then
           page_load(slot - 1)
           return
         end

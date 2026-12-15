@@ -292,18 +292,24 @@ async function addProgramChanges(scripts, option) {
   settingsValidator(schema)(settings, String(option));
   const routes = [];
   for (const slot of [1, 2, 3, 4]) {
-    const { channel = settings.channel ?? 1, bank = settings.bank ?? 0,
-      bankLsb = settings.bankLsb ?? 0, pc = slot } = settings.slots?.[slot] ?? {};
-    // Pack channel, Bank Select MSB/LSB and the unshifted program byte for the Lua listener.
-    const key = (((channel - 1) * 128 + bank) * 128 + bankLsb) * 128 + pc;
-    if (routes.includes(key)) throw new Error(option + ': slots ' + (routes.indexOf(key) + 1) + ' and ' + slot + ' have the same MIDI cue');
-    routes.push(key);
+    const { channel = settings.channel ?? 1, bank = settings.bank,
+      bankLsb = settings.bankLsb, pc = slot } = settings.slots?.[slot] ?? {};
+    const cue = (channel - 1) * 128 + pc;
+    // Reserve bank index 0 for any bank, including no Bank Select at all.
+    const bankIndex = bank === undefined && bankLsb === undefined
+      ? 0 : 1 + (bank ?? 0) * 128 + (bankLsb ?? 0);
+    const conflict = routes.findIndex(route => route.cue === cue &&
+      (route.bankIndex === 0 || bankIndex === 0 || route.bankIndex === bankIndex));
+    if (conflict !== -1) throw new Error(option + ': slots ' + (conflict + 1) + ' and ' + slot + ' have overlapping MIDI cues');
+    routes.push({ cue, bankIndex });
   }
   const source = withoutComments(await read('src/program-changes/handler.lua'));
   const content = GridScript.compressScript(source);
   const hash = createHash('sha256').update(content).digest('hex').slice(0, 12);
   const name = 'zpc_' + hash;
-  const args = '(self,{' + routes.join(',') + '})';
+  // Each bank has 16 channels × 128 programs. See handler.lua.
+  const keys = routes.map(({ cue, bankIndex }) => bankIndex * 2048 + cue);
+  const args = '(self,{' + keys.join(',') + '})';
   const setup = scripts.get('255/0') + " require('/0'..gpc()..'/" + name + "')" + args;
   scripts.set('255/0', setup);
   // The same listener can be pasted into a third-party page without a file dependency.

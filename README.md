@@ -39,7 +39,7 @@ Stock installs do **not** listen for Program Change. To opt in, pass
 install writes only the selected slot; it recognizes cues for all four.
 
 ```sh
-# Defaults: channel 1, bank 0, PC 1–4 selects slot 1–4.
+# Defaults: channel 1, PC 1–4 selects slot 1–4, no Bank Select required.
 npm run upload -- dual-xy --slot 3 --program-changes
 
 # Recommended: reuse your personal mapping with any profile.
@@ -47,30 +47,45 @@ npm run upload -- joystick-xy --slot 2 --program-changes local/program-changes.j
 ```
 
 The local file is never discovered automatically. Use `--config` alongside
-`--program-changes` if you also want to customize the XY controls. For a Deluge sending channel 16, Bank 1, and PCs 1–4:
+`--program-changes` if you also want to customize the XY controls. For a
+controller sending only Program Changes on channel 16, save this as
+`local/program-changes.json`:
+
+```json
+{ "channel": 16 }
+```
+
+With this mapping, sending PCs 1, 2, 3, 1 selects slots 1, 2, 3, 1. Omit
+both `bank` and `bankLsb` to ignore Bank Select, even if another message
+previously set a bank on that channel. Channels are numbered 1–16. The
+`pc` value is the **MIDI program byte (0–127), with no offset**. It defaults
+to the slot number. Selecting the current slot does nothing, so it won't
+reset a latched control.
+
+To require a particular bank, specify `bank` (Bank Select MSB, CC 0) or
+`bankLsb` (Bank Select LSB, CC 32). For example, for a Deluge sending
+channel 16, Bank 1, and PCs 1–4:
 
 ```json
 { "channel": 16, "bank": 1 }
 ```
 
-`bank` means **Bank Select MSB** (CC 0). Set `bankLsb` only if you use a
-sub-bank (CC 32); both default to 0. `pc` is the **MIDI program byte
-(0–127), with no offset**. It defaults to the slot number, so byte 4 selects
-slot 4. Channels are numbered 1–16.
+Even `"bank": 0` requires a Bank Select message. **If you relied on the old
+default of bank 0, set it explicitly.** For bank-specific mappings, send
+Bank Select before Program Change on the same channel. At least one bank
+byte must have arrived since entering the page. An omitted bank byte
+defaults to zero, both in the mapping and on receipt. Bank Select alone
+never switches pages. The listener remembers the bank per channel until
+the page changes, so send the bank with each cue.
 
-Each slot can override the shared settings, e.g. `"slots": { "3": { "pc": 10 } }`.
+Each slot inherits the shared settings and can override individual fields.
+For example, `"slots": { "3": { "bank": 1, "pc": 10 } }` with no shared
+bank makes only slot 3 require Bank 1. Two slots can share a channel and
+PC only if both specify different banks. The build rejects ambiguous mappings.
+
 For configs from the original combined-bank, one-based PC format, split the
 old bank into MSB/LSB and subtract one from the old PC to keep the same cue
 (e.g. old bank 128, PC 5 becomes `"bank": 1, "pc": 4`).
-
-Two slots cannot use the
-same channel, bank, and PC. Send Bank Select and then Program Change on the
-same channel. At least one bank byte must have arrived since entering the
-page; a missing half is zero. A bank update alone never switches pages.
-The listener remembers the bank per channel while the page is active. Send
-the bank with each cue so the next page also knows it. For the defaults,
-channel 1, CC 0 = 0, CC 32 = 0, then PC 3 selects slot 3. Selecting the
-current slot does nothing, so it won't reset a latched control.
 
 Install the add-on in **all four** slots to switch from anywhere. A stock
 slot can be selected but won't listen for the next cue. Reinstall a profile

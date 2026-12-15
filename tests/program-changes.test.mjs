@@ -63,12 +63,63 @@ test('both packed profiles load their page-local module; touch exports are uncha
       end
       ${hook}
       assert(mode == 7)
-      self:midirx_cb({13},{0,176,0,0})
       for pc=1,4 do self:midirx_cb({13},{0,192,pc,0}) end
       assert(table.concat(loads,',') == '0,1,3')
     `);
     assert.ok(programChangeSnippet.length + '--[[@cb]]'.length <= 908);
   }
+});
+
+test('channel 16 accepts bare PCs across page changes and ignores remembered banks', async t => {
+  const path = await localPath(t);
+  await writeFile(path, JSON.stringify({ channel: 16 }));
+  const { programChangeSnippet } = await buildArtifacts('dual-xy', undefined, path);
+  runLua(`
+    self = {}
+    local page, loads = 3, {}
+    function gpc() return page end
+    function gpl(target) page = target; loads[#loads+1] = target end
+    function grxm() return 0 end
+    local function setup() ${programChangeSnippet} end
+    setup()
+    self:midirx_cb({13}, {0, 192, 1, 0}) -- Wrong channel.
+    self:midirx_cb({14}, {15, 192, 1, 0}) -- Wrong source.
+    assert(#loads == 0)
+    for _, pc in ipairs({1, 2, 3, 1}) do
+      self:midirx_cb({13}, {15, 192, pc, 0})
+      assert(page == pc - 1)
+      setup()
+    end
+    self:midirx_cb({13}, {15, 176, 0, 7})
+    self:midirx_cb({13}, {15, 176, 32, 9})
+    self:midirx_cb({13}, {15, 192, 4, 0})
+    assert(table.concat(loads, ',') == '0,1,2,0,3')
+  `);
+});
+
+test('bank-independent and explicit bank routes coexist without treating bank 0 as omitted', async t => {
+  const path = await localPath(t);
+  await writeFile(path, JSON.stringify({ slots: {
+    1: { pc: 0 }, 2: { bank: 0 }, 3: { bankLsb: 1, pc: 2 }, 4: { channel: 2, pc: 0 }
+  } }));
+  const { programChangeSnippet } = await buildArtifacts('dual-xy', undefined, path);
+  runLua(`
+    self = {}
+    local loads = {}
+    function gpc() return 3 end
+    function gpl(target) loads[#loads+1] = target end
+    function grxm() return 0 end
+    ${programChangeSnippet}
+    local function pc(n) self:midirx_cb({13}, {0, 192, n, 0}) end
+    pc(2) -- No bank seen, even bank 0 must not match.
+    pc(0)
+    self:midirx_cb({13}, {0, 176, 0, 0})
+    pc(2)
+    self:midirx_cb({13}, {0, 176, 32, 1})
+    pc(2)
+    pc(0)
+    assert(table.concat(loads, ',') == '0,1,2,0')
+  `);
 });
 
 test('editor block honors per-channel banks, overrides, active slot and existing MIDI listener', async t => {
@@ -124,12 +175,21 @@ test('Deluge channel 16, Bank 1 and raw Programs 1–4 select slots 1–4', asyn
   `);
 });
 
+test('overlapping bank-independent and bank-specific cues fail in either slot order', async t => {
+  const path = await localPath(t);
+  for (const slots of [{ 2: { bank: 0, pc: 1 } }, { 1: { bankLsb: 7, pc: 2 } }]) {
+    await writeFile(path, JSON.stringify({ slots }));
+    await assert.rejects(buildArtifacts('dual-xy', undefined, path), /slots 1 and 2/);
+  }
+});
+
 test('invalid mappings and duplicate effective cues fail before upload', async t => {
   const path = await localPath(t);
   for (const value of [null, [], {channel: 17}, {bank: 128}, {slots: {0: {}}},
     {programBase: 0}, {bankMsb: 1}, {bankLsb: -1}, {slots: {2: {bankLsb: 128}}},
     {slots: {1: {pc: -1}}}, {slots: {4: {pc: 128}}}, {slots: {3: {channel: 0}}},
-    {slots: {2: {bank: -1}}}, {slots: {1: {program: 1}}}, {slots: {2: {pc: 1}}}]) {
+    {slots: {2: {bank: -1}}}, {slots: {1: {program: 1}}}, {slots: {2: {pc: 1}}},
+    {bank: 1, slots: {2: {bankLsb: 0, pc: 1}}}]) {
     await writeFile(path, JSON.stringify(value));
     await assert.rejects(buildArtifacts('dual-xy', undefined, path), /program-changes.json/);
   }
